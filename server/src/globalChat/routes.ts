@@ -78,6 +78,19 @@ const reactionBodySchema = z
   })
   .strict();
 
+const slowmodeBodySchema = z
+  .object({
+    seconds: z.number().int().min(0).max(60),
+  })
+  .strict();
+
+const muteBodySchema = z
+  .object({
+    userId: z.string().trim().min(1).max(100),
+    minutes: z.number().int().min(0).max(1440),
+  })
+  .strict();
+
 export function isValidGlobalChatChannel(channelId: string): boolean {
   return VALID_CHANNEL_IDS.has(channelId);
 }
@@ -91,6 +104,9 @@ export function createGlobalChatRouter(opts: {
 }): Router {
   const { store, getConfig, getChannelOnlineMembers, emitChannelEvent, emitLobbyActivity } = opts;
   const router = express.Router();
+  const slowmodeByChannel = new Map<string, number>();
+  const lastMessageAtByUserChannel = new Map<string, number>();
+  const mutedUntilByUser = new Map<string, number>();
 
   async function requireAuth(req: Request, res: Response): Promise<UserRecord | null> {
     const user = await resolveUserFromRequest(req, store, getConfig());
@@ -118,6 +134,7 @@ export function createGlobalChatRouter(opts: {
       channels: GLOBAL_CHAT_CHANNELS.map((c) => ({
         ...c,
         onlineCount: getChannelOnlineMembers(c.id).length,
+        slowmodeSec: slowmodeByChannel.get(c.id) ?? 0,
       })),
     });
   });
@@ -142,6 +159,7 @@ export function createGlobalChatRouter(opts: {
     res.json({
       ok: true,
       ...data,
+      slowmodeSec: slowmodeByChannel.get(channelId) ?? 0,
       onlineMembers: getChannelOnlineMembers(channelId),
     });
   });
@@ -151,6 +169,28 @@ export function createGlobalChatRouter(opts: {
     if (!channelId) return;
     const user = await requireAuth(req, res);
     if (!user) return;
+    const isAdmin = Boolean(verifyAdminFromRequest(req, getConfig()));
+
+    const mutedUntil = mutedUntilByUser.get(user.id) ?? 0;
+    if (!isAdmin && mutedUntil > Date.now()) {
+      const minsLeft = Math.max(1, Math.ceil((mutedUntil - Date.now()) / 60_000));
+      res.status(403).json({ ok: false, error: `You are muted in Global Chat for ${minsLeft} more minute(s).` });
+      return;
+    }
+
+    const slowmodeSec = slowmodeByChannel.get(channelId) ?? 0;
+    if (!isAdmin && slowmodeSec > 0) {
+      const key = `${user.id}:${channelId}`;
+      const lastAt = lastMessageAtByUserChannel.get(key) ?? 0;
+      const waitMs = slowmodeSec * 1000 - (Date.now() - lastAt);
+      if (waitMs > 0) {
+        res.status(429).json({
+          ok: false,
+          error: `Slowmode active: wait ${Math.ceil(waitMs / 1000)}s before sending again.`,
+        });
+        return;
+      }
+    }
 
     const lim = await store.checkAndIncrementRateLimit(`globalchat:send:${user.id}`, 30, 30_000);
     if (!lim.allowed) {
@@ -179,6 +219,7 @@ export function createGlobalChatRouter(opts: {
       content: parsed.data.content,
       replyToId,
     });
+    lastMessageAtByUserChannel.set(`${user.id}:${channelId}`, Date.now());
 
     emitChannelEvent?.(channelId, "global_chat:message", message);
     emitLobbyActivity?.({
@@ -187,6 +228,46 @@ export function createGlobalChatRouter(opts: {
       createdAt: message.createdAt,
     });
     res.status(201).json({ ok: true, message });
+  });
+
+  router.post("/api/global-chat/channels/:channelId/slowmode", requireCsrf, (req, res) => {
+    const channelId = validateChannel(req, res);
+    if (!channelId) return;
+    if (!verifyAdminFromRequest(req, getConfig())) {
+      res.status(403).json({ ok: false, error: "Admin access required." });
+      return;
+    }
+    const parsed = slowmodeBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: "Invalid slowmode duration." });
+      return;
+    }
+    slowmodeByChannel.set(channelId, parsed.data.seconds);
+    emitChannelEvent?.(channelId, "global_chat:slowmode", {
+      channelId,
+      slowmodeSec: parsed.data.seconds,
+    });
+    res.json({ ok: true, channelId, slowmodeSec: parsed.data.seconds });
+  });
+
+  router.post("/api/global-chat/mute", requireCsrf, (req, res) => {
+    if (!verifyAdminFromRequest(req, getConfig())) {
+      res.status(403).json({ ok: false, error: "Admin access required." });
+      return;
+    }
+    const parsed = muteBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: "Invalid mute request." });
+      return;
+    }
+    if (parsed.data.minutes === 0) {
+      mutedUntilByUser.delete(parsed.data.userId);
+      res.json({ ok: true, mutedUntil: null });
+      return;
+    }
+    const mutedUntil = Date.now() + parsed.data.minutes * 60_000;
+    mutedUntilByUser.set(parsed.data.userId, mutedUntil);
+    res.json({ ok: true, mutedUntil: new Date(mutedUntil).toISOString() });
   });
 
   router.patch("/api/global-chat/channels/:channelId/messages/:messageId", requireCsrf, async (req, res) => {

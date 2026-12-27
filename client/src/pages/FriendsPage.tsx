@@ -23,12 +23,23 @@ import { copyToClipboard } from "../utils/clipboard";
 type CommunityTab = "friends" | "groups";
 type FriendsTab = "all" | "add" | "requests";
 
+interface FriendActivity {
+  roomCode: string;
+  gameId: string;
+  gameName: string;
+  status: string;
+  isPublic: boolean;
+  playerCount: number;
+  maxPlayers: number;
+}
+
 interface FriendItem {
   userId: string;
   playerId: string;
   displayName: string;
   avatarKey: string;
   online: boolean;
+  activity?: FriendActivity | null;
   friendsSince: string;
 }
 
@@ -637,10 +648,18 @@ export function FriendsPage() {
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] flex items-center gap-2 text-[var(--muted)]">
+                        <div className="text-[11px] flex flex-wrap items-center gap-2 text-[var(--muted)]">
                           <span className={f.online ? "text-emerald-600 dark:text-emerald-400 font-semibold" : ""}>
                             {f.online ? "Online" : "Offline"}
                           </span>
+                          {f.activity && (
+                            <>
+                              <span>·</span>
+                              <span className="text-violet-600 dark:text-violet-300 font-semibold truncate">
+                                {f.activity.status === "PLAYING" ? "Playing" : "In Lobby"} {f.activity.gameName} ({f.activity.playerCount}/{f.activity.maxPlayers})
+                              </span>
+                            </>
+                          )}
                           <span>·</span>
                           <span className="truncate">
                             Since {new Date(f.friendsSince).toLocaleDateString()}
@@ -650,6 +669,15 @@ export function FriendsPage() {
                     </div>
 
                     <div className="shrink-0 flex items-center gap-2">
+                      {f.activity && (
+                        <Link
+                          to={`/r/${encodeURIComponent(f.activity.roomCode)}`}
+                          className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                          title={`Join ${f.activity.gameName} (${f.activity.roomCode})`}
+                        >
+                          {f.activity.status === "PLAYING" ? "Spectate" : "Join"}
+                        </Link>
+                      )}
                       <Link
                         to={`/messages?user=${encodeURIComponent(f.userId)}`}
                         aria-label={`Message ${f.displayName}`}

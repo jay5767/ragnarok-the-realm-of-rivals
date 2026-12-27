@@ -34,14 +34,25 @@ const inviteBodySchema = z
   })
   .strict();
 
+export interface FriendRoomActivity {
+  roomCode: string;
+  gameId: string;
+  gameName: string;
+  status: string;
+  isPublic: boolean;
+  playerCount: number;
+  maxPlayers: number;
+}
+
 export function createFriendsRouter(opts: {
   store: IDataStore;
   getConfig: () => AuthConfig;
   isUserOnline?: (userId: string) => boolean;
+  getUserActivity?: (userId: string) => FriendRoomActivity | null;
   emitRoomInviteToUser?: (targetUserId: string, payload: FriendRoomInvitePayload) => boolean;
   notifyUser?: NotifyUserFn;
 }): Router {
-  const { store, getConfig, isUserOnline, emitRoomInviteToUser, notifyUser } = opts;
+  const { store, getConfig, isUserOnline, getUserActivity, emitRoomInviteToUser, notifyUser } = opts;
   const router = express.Router();
 
   const checkOnline = (userId: string, lastSeenAt: string): boolean => {
@@ -77,6 +88,7 @@ export function createFriendsRouter(opts: {
         displayName: f.displayName,
         avatarKey: f.avatarKey,
         online: checkOnline(f.userId, f.lastSeenAt),
+        activity: getUserActivity?.(f.userId) ?? null,
         friendsSince: f.friendsSince,
       })),
       incoming: incoming.map((r) => ({

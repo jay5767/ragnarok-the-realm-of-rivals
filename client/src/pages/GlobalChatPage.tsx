@@ -11,6 +11,7 @@ import {
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDown,
+  Clock,
   Edit2,
   Gamepad2,
   Hash,
@@ -23,6 +24,7 @@ import {
   SmilePlus,
   Trash2,
   Users,
+  VolumeX,
   Wifi,
   WifiOff,
   X,
@@ -38,6 +40,7 @@ export interface GlobalChatChannel {
   category: string;
   description: string;
   onlineCount: number;
+  slowmodeSec?: number;
 }
 
 export interface GlobalChatReaction {
@@ -216,6 +219,8 @@ export function GlobalChatPage() {
   const [editText, setEditText] = useState("");
   const [reactionPickerId, setReactionPickerId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [slowmodeSec, setSlowmodeSec] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [membersOpen, setMembersOpen] = useState(true);
   const [mobileChannelsOpen, setMobileChannelsOpen] = useState(false);
@@ -328,6 +333,9 @@ export function GlobalChatPage() {
         setHasMore(more);
         if (Array.isArray(data.onlineMembers)) {
           setOnlineMembers(data.onlineMembers);
+        }
+        if (typeof data.slowmodeSec === "number") {
+          setSlowmodeSec(data.slowmodeSec);
         }
         window.requestAnimationFrame(() => scrollToBottom(false));
       } catch {
@@ -446,6 +454,10 @@ export function GlobalChatPage() {
           }
           return next;
         });
+      },
+      onSlowmode: ({ channelId, slowmodeSec: nextSec }) => {
+        if (channelId !== activeChannelId) return;
+        setSlowmodeSec(nextSec);
       },
       onReconnectSync: () => {
         void loadChannelMessages(activeChannelId, true);
@@ -584,9 +596,69 @@ export function GlobalChatPage() {
   };
 
   const handleComposerKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionMatches.length > 0 && (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey))) {
+      e.preventDefault();
+      insertMention(mentionMatches[0]!);
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void sendMessage();
+    }
+  };
+
+  const mentionMatch = useMemo(() => {
+    const m = input.match(/(?:^|\s)@([a-zA-Z0-9_]*)$/);
+    return m ? m[1]!.toLowerCase() : null;
+  }, [input]);
+
+  const mentionMatches = useMemo(() => {
+    if (mentionMatch === null) return [];
+    return onlineMembers
+      .filter((m) => !user || m.userId !== user.id)
+      .filter(
+        (m) =>
+          m.displayName.toLowerCase().includes(mentionMatch) ||
+          m.playerId.toLowerCase().includes(mentionMatch)
+      )
+      .slice(0, 6);
+  }, [mentionMatch, onlineMembers, user]);
+
+  const insertMention = (member: GlobalChatMember) => {
+    setInput((prev) => prev.replace(/(^|\s)@[a-zA-Z0-9_]*$/, `$1@${member.displayName} `));
+  };
+
+  const handleSlowmodeChange = async (seconds: number) => {
+    try {
+      const res = await apiFetch(
+        `/api/global-chat/channels/${encodeURIComponent(activeChannelId)}/slowmode`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seconds }),
+        }
+      );
+      if (res.ok) {
+        setSlowmodeSec(seconds);
+      }
+    } catch {
+      setError("Failed to update slowmode.");
+    }
+  };
+
+  const handleMuteUser = async (targetUserId: string, displayName: string, minutes: number) => {
+    try {
+      const res = await apiFetch("/api/global-chat/mute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: targetUserId, minutes }),
+      });
+      if (res.ok) {
+        setNotice(`Muted ${displayName} for ${minutes} minutes.`);
+        window.setTimeout(() => setNotice(null), 3500);
+      }
+    } catch {
+      setError("Failed to mute user.");
     }
   };
 
@@ -827,6 +899,26 @@ export function GlobalChatPage() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {slowmodeSec > 0 && !isAdmin && (
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold border border-amber-500/35 bg-amber-500/10 text-amber-600 dark:text-amber-300">
+                  <Clock className="w-3 h-3" />
+                  {slowmodeSec}s
+                </span>
+              )}
+              {isAdmin && (
+                <select
+                  aria-label="Channel slowmode"
+                  value={slowmodeSec}
+                  onChange={(e) => void handleSlowmodeChange(Number(e.target.value))}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[11px] font-bold text-[var(--text)]"
+                >
+                  <option value={0}>Slowmode: Off</option>
+                  <option value={5}>Slowmode: 5s</option>
+                  <option value={10}>Slowmode: 10s</option>
+                  <option value={30}>Slowmode: 30s</option>
+                  <option value={60}>Slowmode: 60s</option>
+                </select>
+              )}
               <span
                 className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                   connected
@@ -1108,6 +1200,16 @@ export function GlobalChatPage() {
                               </button>
                             )
                           )}
+                          {isAdmin && !isOwn && (
+                            <button
+                              type="button"
+                              onClick={() => void handleMuteUser(msg.senderId, msg.senderDisplayName, 10)}
+                              className="p-1 rounded hover:bg-amber-500/20 text-[var(--muted)] hover:text-amber-500"
+                              title="Mute user for 10m"
+                            >
+                              <VolumeX className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1129,8 +1231,16 @@ export function GlobalChatPage() {
             </button>
           )}
 
-          {/* Error & Typing Banner */}
+          {/* Error, Notice & Typing Banner */}
           <div className="px-4">
+            {notice && (
+              <div className="mb-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-600 dark:text-emerald-300 flex items-center justify-between">
+                <span>{notice}</span>
+                <button type="button" onClick={() => setNotice(null)}>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             {error && (
               <div className="mb-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300 flex items-center justify-between">
                 <span>{error}</span>
@@ -1147,7 +1257,26 @@ export function GlobalChatPage() {
           </div>
 
           {/* Composer */}
-          <form onSubmit={handleSendSubmit} className="p-3 border-t border-[var(--border)] bg-[var(--surface)]/50">
+          <form onSubmit={handleSendSubmit} className="relative p-3 border-t border-[var(--border)] bg-[var(--surface)]/50">
+            {mentionMatches.length > 0 && (
+              <div className="absolute left-3 right-3 bottom-full mb-2 z-30 rounded-xl border border-[var(--border)] bg-[var(--card-bg)] shadow-xl p-1.5 space-y-0.5 max-w-sm">
+                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  Mention online player (Tab to insert)
+                </div>
+                {mentionMatches.map((m) => (
+                  <button
+                    key={m.userId}
+                    type="button"
+                    onClick={() => insertMention(m)}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-violet-500/15 text-left text-xs"
+                  >
+                    <PixelAvatarBadge avatarKey={m.avatarKey} size={22} animated={false} />
+                    <span className="font-bold text-[var(--text)] truncate">{m.displayName}</span>
+                    <span className="font-mono text-[10px] text-[var(--muted)] ml-auto">#{m.playerId}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {replyTo && (
               <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-violet-500/35 bg-violet-500/10 px-3 py-1.5 text-xs">
                 <div className="flex items-center gap-1.5 min-w-0">

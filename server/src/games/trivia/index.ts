@@ -401,6 +401,15 @@ function buildTriviaSummary(state: TriviaState): GameResultSummary {
     rankings,
     awards,
     summaryNote: `Completed ${state.deck.length}-question Trivia Blitz.`,
+    details: {
+      questions: state.deck.map((q) => ({
+        category: q.category,
+        difficulty: q.difficulty,
+        question: q.question,
+        correctAnswer: q.options[q.answerIndex] ?? "",
+        explanation: q.explanation,
+      })),
+    },
   };
 }
 

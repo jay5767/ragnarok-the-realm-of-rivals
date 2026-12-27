@@ -355,6 +355,27 @@ export function createAppServer() {
         }
         return false;
       },
+      getUserActivity: (uid) => {
+        for (const r of store.all()) {
+          const active = r.players.some(
+            (p) => p.connected && playerMeta.get(p.id)?.userId === uid
+          );
+          if (!active) continue;
+          const mod = registry.get(r.selectedGameId);
+          const maxPlayers =
+            Number(r.settings.maxPlayers) || mod?.meta.maxPlayers || 12;
+          return {
+            roomCode: r.code,
+            gameId: r.selectedGameId,
+            gameName: mod?.meta.name ?? r.selectedGameId,
+            status: r.status,
+            isPublic: r.settings.isPublic === true,
+            playerCount: r.players.filter((p) => p.connected).length,
+            maxPlayers,
+          };
+        }
+        return null;
+      },
       emitRoomInviteToUser: (targetUserId, payload) => {
         let sent = false;
         for (const [sid, meta] of socketMeta.entries()) {

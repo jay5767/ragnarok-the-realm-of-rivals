@@ -98,6 +98,7 @@ interface SocketContextValue {
         displayName: string;
         isTyping: boolean;
       }) => void;
+      onSlowmode?: (data: { channelId: string; slowmodeSec: number }) => void;
       onReconnectSync?: () => void;
     }
   ) => () => void;
@@ -601,6 +602,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           displayName: string;
           isTyping: boolean;
         }) => void;
+        onSlowmode?: (data: { channelId: string; slowmodeSec: number }) => void;
         onReconnectSync?: () => void;
       }
     ) => {
@@ -627,6 +629,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       const onReact = (d: never) => handlers.onReaction?.(d);
       const onMembers = (d: never) => handlers.onMembers?.(d);
       const onTyping = (d: never) => handlers.onTyping?.(d);
+      const onSlowmode = (d: never) => handlers.onSlowmode?.(d);
 
       sock.on("connect", onConn);
       sock.on("global_chat:message", onMsg);
@@ -635,6 +638,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       sock.on("global_chat:reaction", onReact);
       sock.on("global_chat:members", onMembers);
       sock.on("global_chat:typing", onTyping);
+      sock.on("global_chat:slowmode", onSlowmode);
 
       return () => {
         sock.emit("global_chat:leave", { channelId });
@@ -645,6 +649,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         sock.off("global_chat:reaction", onReact);
         sock.off("global_chat:members", onMembers);
         sock.off("global_chat:typing", onTyping);
+        sock.off("global_chat:slowmode", onSlowmode);
       };
     },
     []

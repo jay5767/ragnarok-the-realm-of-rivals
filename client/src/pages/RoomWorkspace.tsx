@@ -257,6 +257,50 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
           <ResultsPodium result={room.lastResult} selfId={room.selfId} players={room.players} />
         )}
 
+        {room.lastResult.gameId === "trivia-blitz" &&
+          Array.isArray((room.lastResult.details as { questions?: unknown[] } | undefined)?.questions) && (
+            <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+              <summary className="cursor-pointer text-sm font-bold flex items-center justify-between">
+                <span>
+                  Review Questions (
+                  {((room.lastResult.details as { questions: unknown[] }).questions).length})
+                </span>
+                <span className="text-xs font-normal text-[var(--muted)]">Click to expand</span>
+              </summary>
+              <div className="mt-4 space-y-3 max-h-96 overflow-y-auto pr-1">
+                {(
+                  room.lastResult.details as {
+                    questions: Array<{
+                      category: string;
+                      difficulty?: number;
+                      question: string;
+                      correctAnswer: string;
+                      explanation: string;
+                    }>;
+                  }
+                ).questions.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">
+                      <span>
+                        Q{idx + 1} · {q.category}
+                      </span>
+                    </div>
+                    <p className="text-sm font-semibold text-[var(--text)]">{q.question}</p>
+                    <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      Answer: {q.correctAnswer}
+                    </div>
+                    {q.explanation && (
+                      <p className="text-xs text-[var(--muted)] leading-relaxed">{q.explanation}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-4">
             {isHost ? (
