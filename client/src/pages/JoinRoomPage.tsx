@@ -54,56 +54,71 @@ export function JoinRoomPage() {
     }
   }, [user]);
   const [checking, setChecking] = useState(true);
+  const [checkError, setCheckError] = useState(false);
+  const [retryCounter, setRetryCounter] = useState(0);
   const [roomInfo, setRoomInfo] = useState<RoomCheckResult | null>(null);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const checkedCodeRef = useRef<string | null>(null);
 
-  // Fetch room availability once per routeCode
+  // Fetch room availability once per routeCode (retrying on transient server/network errors)
   useEffect(() => {
     if (!normalizedRouteCode) {
       setChecking(false);
+      setCheckError(false);
       return;
     }
 
     if (room && room.code === normalizedRouteCode) {
       setChecking(false);
+      setCheckError(false);
       return;
     }
 
     if (!isValidRoomCode(normalizedRouteCode)) {
       setRoomInfo({ exists: false });
       setChecking(false);
+      setCheckError(false);
       return;
     }
 
-    if (checkedCodeRef.current === normalizedRouteCode && roomInfo !== null) {
+    if (checkedCodeRef.current === normalizedRouteCode && roomInfo !== null && retryCounter === 0) {
       return;
     }
 
     let cancelled = false;
-    checkedCodeRef.current = normalizedRouteCode;
     setChecking(true);
+    setCheckError(false);
+    if (checkedCodeRef.current !== normalizedRouteCode) {
+      setRoomInfo(null);
+    }
 
     fetch(apiUrl(`/api/rooms/${encodeURIComponent(normalizedRouteCode)}`))
-      .then((r) => r.json())
-      .then((data: RoomCheckResult) => {
+      .then(async (r) => {
+        if (!r.ok && r.status !== 404) {
+          throw new Error(`HTTP ${r.status}`);
+        }
+        const data = (await r.json()) as RoomCheckResult;
         if (!cancelled) {
+          checkedCodeRef.current = normalizedRouteCode;
           setRoomInfo(data);
           setChecking(false);
+          setCheckError(false);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setRoomInfo({ exists: false });
+          checkedCodeRef.current = null;
+          setRoomInfo(null);
           setChecking(false);
+          setCheckError(true);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [normalizedRouteCode, room, roomInfo]);
+  }, [normalizedRouteCode, room, roomInfo, retryCounter]);
 
   const [reconnecting, setReconnecting] = useState(() =>
     Boolean(
@@ -148,6 +163,38 @@ export function JoinRoomPage() {
               ? `Rejoining room ${normalizedRouteCode}...`
               : `Checking room ${normalizedRouteCode}...`}
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (checkError) {
+    return (
+      <div className="ctp-container py-16">
+        <div className="max-w-md mx-auto ctp-card p-6 space-y-5 text-center">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-semibold tracking-tight">Connection issue</h1>
+            <p className="text-sm text-[var(--muted)]">
+              Could not reach the server to check room{" "}
+              <span className="font-mono-tabular font-semibold text-[var(--text)]">
+                {normalizedRouteCode}
+              </span>
+              . It may still be waking up.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => setRetryCounter((c) => c + 1)}
+              className="ctp-btn-primary w-full"
+            >
+              <span>Retry</span>
+            </button>
+            <button type="button" onClick={() => navigate("/")} className="ctp-btn-secondary w-full">
+              <ArrowLeft className="w-4 h-4" />
+              <span>Go Home</span>
+            </button>
+          </div>
         </div>
       </div>
     );

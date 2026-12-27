@@ -340,10 +340,40 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     async (code: string, nickname: string, avatarId?: string): Promise<RoomAck> => {
       const sock = socketRef.current;
       if (!sock) return { ok: false, error: "Connecting to server..." };
+      const normalizedCode = code.trim().toUpperCase();
       localStorage.setItem(LAST_NICKNAME_KEY, nickname.trim());
       if (avatarId) localStorage.setItem(LAST_AVATAR_KEY, avatarId);
+
+      if (!sock.connected) {
+        await new Promise<void>((resolve) => {
+          const onConnect = () => {
+            window.clearTimeout(timer);
+            sock.off("connect", onConnect);
+            resolve();
+          };
+          const timer = window.setTimeout(() => {
+            sock.off("connect", onConnect);
+            resolve();
+          }, 6000);
+          sock.on("connect", onConnect);
+        });
+      }
+
+      if (!sock.connected) {
+        return { ok: false, error: "Disconnected from server. Please try again in a moment." };
+      }
+
       return new Promise((resolve) => {
-        sock.emit(SOCKET_EVENTS.ROOM_JOIN, { code, nickname, avatarId }, (res) => {
+        let settled = false;
+        const timeout = window.setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          resolve({ ok: false, error: "Join request timed out. Please try again." });
+        }, 10000);
+        sock.emit(SOCKET_EVENTS.ROOM_JOIN, { code: normalizedCode, nickname, avatarId }, (res) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timeout);
           if (res.ok) {
             saveSessionToken(res.code, res.sessionToken);
             setRoom(res.snapshot);

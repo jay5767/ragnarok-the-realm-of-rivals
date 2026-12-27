@@ -52,17 +52,23 @@ export function normalizeRoomCode(code: string): string {
   return code.trim().toUpperCase();
 }
 
-/** Extracts a 5-character room code from either a raw code or a full invite URL (/r/CODE). */
+/** Extracts a 5-character room code from a raw code, spaces-separated code, or invite URL/message. */
 export function extractRoomCode(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
-  const linkMatch = trimmed.match(/\/r\/([A-Za-z0-9]{5})(?:[/?#]|$)/i);
+  const linkMatch = trimmed.match(/\/r\/([A-Za-z0-9]{5})\b/i);
   if (linkMatch) {
     const candidate = linkMatch[1].toUpperCase();
     return isValidRoomCode(candidate) ? candidate : null;
   }
-  const upper = trimmed.toUpperCase();
-  if (isValidRoomCode(upper)) return upper;
+  const compact = trimmed.replace(/\s+/g, "").toUpperCase();
+  if (isValidRoomCode(compact)) return compact;
+  const tokens = trimmed.toUpperCase().match(/\b[A-Z0-9]{5}\b/g);
+  if (tokens) {
+    for (const token of tokens) {
+      if (isValidRoomCode(token)) return token;
+    }
+  }
   return null;
 }
 
