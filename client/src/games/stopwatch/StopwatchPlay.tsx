@@ -438,7 +438,12 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
           </div>
           <div className="rounded-2xl bg-[#07090d] border-2 border-zinc-800 px-5 py-4 shadow-inner">
             <span className="font-mono text-3xl sm:text-4xl font-black tracking-wider text-lime-400 tabular-nums">
-              {formatLedTime(yourTimeValue)}
+              {view.phase === "ATTEMPT" &&
+              effectiveRunning &&
+              showLiveCount &&
+              view.mode !== "guess_the_time"
+                ? String(1 + Math.floor(liveSec))
+                : formatLedTime(yourTimeValue)}
             </span>
           </div>
         </div>
