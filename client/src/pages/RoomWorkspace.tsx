@@ -100,9 +100,15 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
     if (!currentGame.implemented) {
       return `${currentGame.name} is unavailable.`;
     }
-    if (
+    if (currentGame.id === "trivia-blitz") {
+      const hasCategories = Array.isArray(room.settings.categories) && room.settings.categories.length > 0;
+      const hasPlacement =
+        Array.isArray(room.settings.placementTopics) && room.settings.placementTopics.length > 0;
+      if (!hasCategories && !hasPlacement) {
+        return "Select at least 1 General Category or Placement (DSA & Aptitude) topic to start.";
+      }
+    } else if (
       (currentGame.id === "imposter" ||
-        currentGame.id === "trivia-blitz" ||
         currentGame.id === "guess-the-logo" ||
         currentGame.id === "emoji-decoder") &&
       Array.isArray(room.settings.categories) &&
@@ -117,7 +123,7 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
       return `Maximum ${currentGame.maxPlayers} players allowed.`;
     }
     return null;
-  }, [connectedPlayers.length, currentGame, room.settings.categories]);
+  }, [connectedPlayers.length, currentGame, room.settings.categories, room.settings.placementTopics]);
 
   const copyText = async (value: string, type: "code" | "link") => {
     const ok = await copyToClipboard(value);
