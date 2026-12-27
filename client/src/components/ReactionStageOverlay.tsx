@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   Check,
   Crown,
@@ -15,6 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useSocket } from "../context/SocketContext";
+import { useSound } from "../context/SoundContext";
 import { getCommentTheme } from "../utils/defaultComments";
 
 export function DefaultCommentIcon({
@@ -64,7 +66,20 @@ export function DefaultCommentIcon({
 }
 
 export function ReactionStageOverlay() {
-  const { reactions } = useSocket();
+  const { reactions, room } = useSocket();
+  const { playSound } = useSound();
+  const seenIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    for (const r of reactions) {
+      if (seenIdsRef.current.has(r.id)) continue;
+      seenIdsRef.current.add(r.id);
+      if (!room || r.playerId !== room.selfId) {
+        playSound(getCommentTheme(r.emoji).sound);
+      }
+    }
+  }, [reactions, room, playSound]);
+
   if (reactions.length === 0) return null;
 
   return (

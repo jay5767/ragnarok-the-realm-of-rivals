@@ -182,7 +182,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
             activeEmoteStopRef.current = null;
           }
           const cached = bufferCacheRef.current.get(kind);
-          const baseVol = isEmote ? 0.22 : kind === "dice" ? 0.78 : kind === "piece" ? 0.72 : 0.65;
+          const baseVol = isEmote ? 0.38 : kind === "dice" ? 0.78 : kind === "piece" ? 0.72 : 0.65;
           const finalVol = Math.max(0, Math.min(1, baseVol * sfxVolume));
           if (ctx && cached) {
             const source = ctx.createBufferSource();
