@@ -76,6 +76,36 @@ interface SocketContextValue {
       onReconnectSync?: () => void;
     }
   ) => () => void;
+  subscribeGlobalChat: (
+    channelId: string,
+    handlers: {
+      onMessage?: (msg: unknown) => void;
+      onUpdated?: (msg: unknown) => void;
+      onDeleted?: (data: { channelId: string; messageId: string }) => void;
+      onReaction?: (data: {
+        channelId: string;
+        messageId: string;
+        actorUserId: string;
+        reactions: Array<{ emoji: string; count: number }>;
+      }) => void;
+      onMembers?: (data: {
+        channelId: string;
+        members: Array<{ userId: string; playerId: string; displayName: string; avatarKey: string }>;
+      }) => void;
+      onTyping?: (data: {
+        channelId: string;
+        userId: string;
+        displayName: string;
+        isTyping: boolean;
+      }) => void;
+      onReconnectSync?: () => void;
+    }
+  ) => () => void;
+  subscribeGlobalChatLobby: (handlers: {
+    onActivity?: (data: { channelId: string; senderId: string; createdAt: string }) => void;
+    onChannelCounts?: (data: { channelId: string; onlineCount: number }) => void;
+  }) => () => void;
+  emitGlobalChatTyping: (channelId: string, isTyping: boolean) => void;
   subscribeServersUpdated: (cb: () => void) => () => void;
   subscribeServerChat: (serverId: string, onMessage: (msg: unknown) => void) => () => void;
   subscribeServerChannelChat: (serverId: string, onMessage: (msg: unknown) => void) => () => void;
@@ -548,6 +578,119 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const subscribeGlobalChat = useCallback(
+    (
+      channelId: string,
+      handlers: {
+        onMessage?: (msg: unknown) => void;
+        onUpdated?: (msg: unknown) => void;
+        onDeleted?: (data: { channelId: string; messageId: string }) => void;
+        onReaction?: (data: {
+          channelId: string;
+          messageId: string;
+          actorUserId: string;
+          reactions: Array<{ emoji: string; count: number }>;
+        }) => void;
+        onMembers?: (data: {
+          channelId: string;
+          members: Array<{ userId: string; playerId: string; displayName: string; avatarKey: string }>;
+        }) => void;
+        onTyping?: (data: {
+          channelId: string;
+          userId: string;
+          displayName: string;
+          isTyping: boolean;
+        }) => void;
+        onReconnectSync?: () => void;
+      }
+    ) => {
+      const sock = socketRef.current as unknown as {
+        connected: boolean;
+        emit: (ev: string, data: unknown) => void;
+        on: (ev: string, fn: (data: never) => void) => void;
+        off: (ev: string, fn: (data: never) => void) => void;
+      } | null;
+      if (!sock) return () => {};
+
+      const join = () => {
+        sock.emit("global_chat:join", { channelId });
+      };
+      if (sock.connected) join();
+
+      const onConn = () => {
+        join();
+        handlers.onReconnectSync?.();
+      };
+      const onMsg = (d: never) => handlers.onMessage?.(d);
+      const onUpd = (d: never) => handlers.onUpdated?.(d);
+      const onDel = (d: never) => handlers.onDeleted?.(d);
+      const onReact = (d: never) => handlers.onReaction?.(d);
+      const onMembers = (d: never) => handlers.onMembers?.(d);
+      const onTyping = (d: never) => handlers.onTyping?.(d);
+
+      sock.on("connect", onConn);
+      sock.on("global_chat:message", onMsg);
+      sock.on("global_chat:updated", onUpd);
+      sock.on("global_chat:deleted", onDel);
+      sock.on("global_chat:reaction", onReact);
+      sock.on("global_chat:members", onMembers);
+      sock.on("global_chat:typing", onTyping);
+
+      return () => {
+        sock.emit("global_chat:leave", { channelId });
+        sock.off("connect", onConn);
+        sock.off("global_chat:message", onMsg);
+        sock.off("global_chat:updated", onUpd);
+        sock.off("global_chat:deleted", onDel);
+        sock.off("global_chat:reaction", onReact);
+        sock.off("global_chat:members", onMembers);
+        sock.off("global_chat:typing", onTyping);
+      };
+    },
+    []
+  );
+
+  const subscribeGlobalChatLobby = useCallback(
+    (handlers: {
+      onActivity?: (data: { channelId: string; senderId: string; createdAt: string }) => void;
+      onChannelCounts?: (data: { channelId: string; onlineCount: number }) => void;
+    }) => {
+      const sock = socketRef.current as unknown as {
+        connected: boolean;
+        emit: (ev: string, data?: unknown) => void;
+        on: (ev: string, fn: (data: never) => void) => void;
+        off: (ev: string, fn: (data: never) => void) => void;
+      } | null;
+      if (!sock) return () => {};
+
+      const joinLobby = () => sock.emit("global_chat:subscribe_lobby");
+      if (sock.connected) joinLobby();
+      const onActivity = (d: never) => handlers.onActivity?.(d);
+      const onCounts = (d: never) => handlers.onChannelCounts?.(d);
+
+      sock.on("connect", joinLobby);
+      sock.on("global_chat:activity", onActivity);
+      sock.on("global_chat:channel_counts", onCounts);
+
+      return () => {
+        sock.emit("global_chat:unsubscribe_lobby");
+        sock.off("connect", joinLobby);
+        sock.off("global_chat:activity", onActivity);
+        sock.off("global_chat:channel_counts", onCounts);
+      };
+    },
+    []
+  );
+
+  const emitGlobalChatTyping = useCallback((channelId: string, isTyping: boolean) => {
+    const sock = socketRef.current as unknown as {
+      connected: boolean;
+      emit: (ev: string, data: unknown) => void;
+    } | null;
+    if (!sock || !sock.connected) return;
+    sock.emit("global_chat:typing", { channelId, isTyping });
+  }, []);
+
   const subscribeServersUpdated = useCallback((cb: () => void) => {
     const sock = socketRef.current as unknown as {
       on: (ev: string, fn: () => void) => void;
@@ -755,6 +898,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       sendGameAction,
       clearRoomState,
       subscribeGroupChat,
+      subscribeGlobalChat,
+      subscribeGlobalChatLobby,
+      emitGlobalChatTyping,
       subscribeServersUpdated,
       subscribeServerChat,
       subscribeServerChannelChat,
@@ -790,6 +936,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       sendGameAction,
       clearRoomState,
       subscribeGroupChat,
+      subscribeGlobalChat,
+      subscribeGlobalChatLobby,
+      emitGlobalChatTyping,
       subscribeServersUpdated,
       subscribeServerChat,
       subscribeServerChannelChat,

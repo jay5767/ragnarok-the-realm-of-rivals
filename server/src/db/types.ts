@@ -250,6 +250,21 @@ export interface GroupMessageViewRecord {
   createdAt: string;
 }
 
+export interface GlobalChatMessageViewRecord {
+  id: string;
+  channelId: string;
+  senderId: string;
+  senderPlayerId: string;
+  senderDisplayName: string;
+  senderAvatarKey: string;
+  content: string;
+  replyTo: GroupMessageReplyPreview | null;
+  reactions: GroupMessageReactionSummary[];
+  editedAt: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+}
+
 export type ServerVisibility = "public" | "private" | "friends_only";
 
 export interface GameServerRecord {
@@ -563,6 +578,35 @@ export interface IDataStore {
   editGroupMessage(messageId: string, senderId: string, content: string): Promise<GroupMessageViewRecord | null>;
   deleteGroupMessage(messageId: string, actorId: string, isOwner: boolean): Promise<boolean>;
   toggleGroupMessageReaction(
+    messageId: string,
+    userId: string,
+    emoji: string
+  ): Promise<GroupMessageReactionSummary[] | null>;
+
+  // Global Chat
+  listGlobalChatMessages(opts: {
+    channelId: string;
+    viewerId: string | null;
+    limit?: number;
+    before?: string;
+  }): Promise<{ messages: GlobalChatMessageViewRecord[]; hasMore: boolean }>;
+  getGlobalChatMessageById(
+    messageId: string,
+    viewerId: string | null
+  ): Promise<GlobalChatMessageViewRecord | null>;
+  createGlobalChatMessage(input: {
+    channelId: string;
+    senderId: string;
+    content: string;
+    replyToId?: string | null;
+  }): Promise<GlobalChatMessageViewRecord>;
+  editGlobalChatMessage(
+    messageId: string,
+    senderId: string,
+    content: string
+  ): Promise<GlobalChatMessageViewRecord | null>;
+  deleteGlobalChatMessage(messageId: string, actorId: string): Promise<boolean>;
+  toggleGlobalChatMessageReaction(
     messageId: string,
     userId: string,
     emoji: string

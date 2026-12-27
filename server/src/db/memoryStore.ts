@@ -14,6 +14,7 @@ import type {
   FriendRequestViewRecord,
   GameServerMemberViewRecord,
   GameServerRecord,
+  GlobalChatMessageViewRecord,
   GroupInvitationRecord,
   GroupInvitationViewRecord,
   GroupJoinRequestRecord,
@@ -85,6 +86,20 @@ export class MemoryDataStore implements IDataStore {
     }
   >();
   private groupMessageReactions = new Map<string, Set<string>>(); // messageId -> Set<"userId::emoji">
+  private globalChatMessages = new Map<
+    string,
+    {
+      id: string;
+      channelId: string;
+      senderId: string;
+      content: string;
+      replyToId: string | null;
+      editedAt: string | null;
+      deletedAt: string | null;
+      createdAt: string;
+    }
+  >();
+  private globalChatReactions = new Map<string, Set<string>>(); // messageId -> Set<"userId::emoji">
   private gameServers = new Map<string, GameServerRecord>();
   private gameServerMembers = new Map<string, { serverId: string; userId: string; role: GroupRole; joinedAt: string }>();
   private gameServerMessages: Array<{
@@ -2315,5 +2330,150 @@ export class MemoryDataStore implements IDataStore {
       maxParticipants: v.maxParticipants,
       createdAt: v.createdAt,
     }));
+  }
+
+  private buildGlobalChatReactions(messageId: string, viewerId: string | null): GroupMessageReactionSummary[] {
+    const set = this.globalChatReactions.get(messageId);
+    if (!set || set.size === 0) return [];
+    const counts = new Map<string, { count: number; reactedByMe: boolean }>();
+    for (const entry of set) {
+      const idx = entry.indexOf("::");
+      if (idx === -1) continue;
+      const uid = entry.slice(0, idx);
+      const emoji = entry.slice(idx + 2);
+      const cur = counts.get(emoji) ?? { count: 0, reactedByMe: false };
+      cur.count += 1;
+      if (viewerId && uid === viewerId) cur.reactedByMe = true;
+      counts.set(emoji, cur);
+    }
+    return Array.from(counts.entries()).map(([emoji, v]) => ({
+      emoji,
+      count: v.count,
+      reactedByMe: v.reactedByMe,
+    }));
+  }
+
+  private toGlobalChatMessageView(
+    m: {
+      id: string;
+      channelId: string;
+      senderId: string;
+      content: string;
+      replyToId: string | null;
+      editedAt: string | null;
+      deletedAt: string | null;
+      createdAt: string;
+    },
+    viewerId: string | null
+  ): GlobalChatMessageViewRecord | null {
+    const sender = this.users.get(m.senderId);
+    if (!sender) return null;
+    const replyRaw = m.replyToId ? this.globalChatMessages.get(m.replyToId) : undefined;
+    const replySender = replyRaw ? this.users.get(replyRaw.senderId) : undefined;
+    return {
+      id: m.id,
+      channelId: m.channelId,
+      senderId: m.senderId,
+      senderPlayerId: sender.playerId,
+      senderDisplayName: sender.displayName,
+      senderAvatarKey: sender.avatarKey,
+      content: m.content,
+      replyTo: replyRaw
+        ? {
+            id: replyRaw.id,
+            senderId: replyRaw.senderId,
+            senderDisplayName: replySender?.displayName ?? "Player",
+            content: replyRaw.deletedAt ? "Message deleted" : replyRaw.content.slice(0, 140),
+            deleted: Boolean(replyRaw.deletedAt),
+          }
+        : null,
+      reactions: this.buildGlobalChatReactions(m.id, viewerId),
+      editedAt: m.editedAt,
+      deletedAt: m.deletedAt,
+      createdAt: m.createdAt,
+    };
+  }
+
+  async listGlobalChatMessages(opts: {
+    channelId: string;
+    viewerId: string | null;
+    limit?: number;
+    before?: string;
+  }): Promise<{ messages: GlobalChatMessageViewRecord[]; hasMore: boolean }> {
+    const limit = Math.min(Math.max(opts.limit ?? 40, 1), 100);
+    const all = Array.from(this.globalChatMessages.values())
+      .filter((m) => m.channelId === opts.channelId && !m.deletedAt && (!opts.before || m.createdAt < opts.before))
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+    const hasMore = all.length > limit;
+    const slice = hasMore ? all.slice(all.length - limit) : all;
+    return {
+      messages: slice
+        .map((m) => this.toGlobalChatMessageView(m, opts.viewerId))
+        .filter((v): v is GlobalChatMessageViewRecord => Boolean(v)),
+      hasMore,
+    };
+  }
+
+  async getGlobalChatMessageById(
+    messageId: string,
+    viewerId: string | null
+  ): Promise<GlobalChatMessageViewRecord | null> {
+    const m = this.globalChatMessages.get(messageId);
+    if (!m || m.deletedAt) return null;
+    return this.toGlobalChatMessageView(m, viewerId);
+  }
+
+  async createGlobalChatMessage(input: {
+    channelId: string;
+    senderId: string;
+    content: string;
+    replyToId?: string | null;
+  }): Promise<GlobalChatMessageViewRecord> {
+    const rec = {
+      id: randomUUID(),
+      channelId: input.channelId,
+      senderId: input.senderId,
+      content: input.content,
+      replyToId: input.replyToId ?? null,
+      editedAt: null,
+      deletedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.globalChatMessages.set(rec.id, rec);
+    return this.toGlobalChatMessageView(rec, input.senderId)!;
+  }
+
+  async editGlobalChatMessage(
+    messageId: string,
+    senderId: string,
+    content: string
+  ): Promise<GlobalChatMessageViewRecord | null> {
+    const m = this.globalChatMessages.get(messageId);
+    if (!m || m.senderId !== senderId || m.deletedAt) return null;
+    m.content = content;
+    m.editedAt = new Date().toISOString();
+    return this.toGlobalChatMessageView(m, senderId);
+  }
+
+  async deleteGlobalChatMessage(messageId: string, actorId: string): Promise<boolean> {
+    const m = this.globalChatMessages.get(messageId);
+    if (!m || m.deletedAt || m.senderId !== actorId) return false;
+    m.deletedAt = new Date().toISOString();
+    return true;
+  }
+
+  async toggleGlobalChatMessageReaction(
+    messageId: string,
+    userId: string,
+    emoji: string
+  ): Promise<GroupMessageReactionSummary[] | null> {
+    const m = this.globalChatMessages.get(messageId);
+    if (!m || m.deletedAt) return null;
+    const set = this.globalChatReactions.get(messageId) ?? new Set<string>();
+    const key = `${userId}::${emoji}`;
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+    this.globalChatReactions.set(messageId, set);
+    return this.buildGlobalChatReactions(messageId, userId);
   }
 }

@@ -414,3 +414,25 @@ CREATE TABLE IF NOT EXISTS notification_preferences (
   system_announcements BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS global_chat_messages (
+  id TEXT PRIMARY KEY,
+  channel_id TEXT NOT NULL,
+  sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  reply_to_id TEXT REFERENCES global_chat_messages(id) ON DELETE SET NULL,
+  edited_at TIMESTAMPTZ,
+  deleted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_global_chat_messages_channel_created
+  ON global_chat_messages (channel_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS global_chat_message_reactions (
+  message_id TEXT NOT NULL REFERENCES global_chat_messages(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (message_id, user_id, emoji)
+);

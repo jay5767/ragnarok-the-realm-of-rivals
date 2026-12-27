@@ -5,6 +5,7 @@ import {
   Home,
   Info,
   MessageSquare,
+  MessagesSquare,
   Mic,
   PanelLeftClose,
   PanelLeftOpen,
@@ -28,6 +29,7 @@ type NavItemId =
   | "home"
   | "discover"
   | "community"
+  | "global-chat"
   | "messages"
   | "servers"
   | "voice"
@@ -139,7 +141,9 @@ export function LeftSidebar({ mobileOpen, onCloseMobile }: LeftSidebarProps) {
         : "home"
       : location.pathname.startsWith("/friends") || location.pathname.startsWith("/groups")
         ? "community"
-        : location.pathname.startsWith("/messages")
+        : location.pathname.startsWith("/global-chat")
+          ? "global-chat"
+          : location.pathname.startsWith("/messages")
           ? "messages"
           : location.pathname.startsWith("/servers")
           ? "servers"
@@ -190,6 +194,10 @@ export function LeftSidebar({ mobileOpen, onCloseMobile }: LeftSidebarProps) {
       navigate("/friends");
       return;
     }
+    if (id === "global-chat") {
+      navigate("/global-chat");
+      return;
+    }
     if (id === "messages") {
       navigate("/messages");
       return;
@@ -219,6 +227,7 @@ export function LeftSidebar({ mobileOpen, onCloseMobile }: LeftSidebarProps) {
     { id: "home", label: "Home", Icon: Home },
     { id: "discover", label: "Discover Games", Icon: Compass },
     { id: "community", label: "Friends & Community", Icon: Users },
+    { id: "global-chat", label: "Global Chat", Icon: MessagesSquare },
     {
       id: "messages",
       label: "Messages",

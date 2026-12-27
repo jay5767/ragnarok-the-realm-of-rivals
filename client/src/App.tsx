@@ -28,6 +28,7 @@ const FriendsPage = lazy(() => import("./pages/FriendsPage").then((m) => ({ defa
 const GroupDetailPage = lazy(() => import("./pages/GroupDetailPage").then((m) => ({ default: m.GroupDetailPage })));
 const ServersPage = lazy(() => import("./pages/ServersPage").then((m) => ({ default: m.ServersPage })));
 const MessagesPage = lazy(() => import("./pages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
+const GlobalChatPage = lazy(() => import("./pages/GlobalChatPage").then((m) => ({ default: m.GlobalChatPage })));
 const NotificationsPage = lazy(() => import("./pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
 const VoiceChannelsPage = lazy(() => import("./pages/VoiceChannelsPage").then((m) => ({ default: m.VoiceChannelsPage })));
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
@@ -99,6 +100,8 @@ function AppShell() {
               <Route path="/r/:code" element={<JoinRoomPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/friends" element={<FriendsPage />} />
+              <Route path="/global-chat" element={<GlobalChatPage />} />
+              <Route path="/global-chat/:channelId" element={<GlobalChatPage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/messages/:conversationId" element={<MessagesPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />

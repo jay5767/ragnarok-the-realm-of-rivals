@@ -40,6 +40,11 @@ import { createAdminRouter } from "./admin/routes.js";
 import { createFriendsRouter } from "./friends/routes.js";
 import { createGroupsRouter } from "./groups/routes.js";
 import { createGroupChatRouter } from "./groups/chatRoutes.js";
+import {
+  createGlobalChatRouter,
+  isValidGlobalChatChannel,
+  type GlobalChatOnlineMember,
+} from "./globalChat/routes.js";
 import { createServersRouter } from "./servers/routes.js";
 import { createVoiceRouter, VoicePresenceRegistry } from "./voice/routes.js";
 import { createDmRouter } from "./dm/routes.js";
@@ -78,6 +83,39 @@ export function createAppServer() {
   const recordedMatchIds = new Set<string>();
   const socketMeta = new Map<string, { ipHash: string; ipMasked: string; userId: string | null }>();
   const playerMeta = new Map<string, { ipHash: string; ipMasked: string; userId: string | null }>();
+  const globalChatMembers = new Map<string, Map<string, GlobalChatOnlineMember>>();
+
+  function getGlobalChatOnlineMembers(channelId: string): GlobalChatOnlineMember[] {
+    const channelMap = globalChatMembers.get(channelId);
+    if (!channelMap) return [];
+    const byUser = new Map<string, GlobalChatOnlineMember>();
+    for (const member of channelMap.values()) {
+      byUser.set(member.userId, member);
+    }
+    return Array.from(byUser.values()).sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }
+
+  function broadcastGlobalChatMembers(channelId: string): void {
+    const members = getGlobalChatOnlineMembers(channelId);
+    (io.to(`global_chat:${channelId}`) as unknown as { emit: (ev: string, data: unknown) => void }).emit(
+      "global_chat:members",
+      { channelId, members }
+    );
+    (io.to("global_chat:lobby") as unknown as { emit: (ev: string, data: unknown) => void }).emit(
+      "global_chat:channel_counts",
+      { channelId, onlineCount: members.length }
+    );
+  }
+
+  function leaveAllGlobalChatChannels(socketId: string): string[] {
+    const affected: string[] = [];
+    for (const [channelId, channelMap] of globalChatMembers.entries()) {
+      if (channelMap.delete(socketId)) {
+        affected.push(channelId);
+      }
+    }
+    return affected;
+  }
 
   function getSocketRawIp(socket: Socket): string {
     const xff = socket.handshake.headers["x-forwarded-for"];
@@ -356,6 +394,25 @@ export function createAppServer() {
       emitGroupChatEvent: (groupId, event, payload) => {
         (io.to(`group:${groupId}`) as unknown as { emit: (ev: string, data: unknown) => void }).emit(
           event,
+          payload
+        );
+      },
+    })
+  );
+  app.use(
+    createGlobalChatRouter({
+      store: dataStore,
+      getConfig: getAuthConfig,
+      getChannelOnlineMembers: getGlobalChatOnlineMembers,
+      emitChannelEvent: (channelId, event, payload) => {
+        (io.to(`global_chat:${channelId}`) as unknown as { emit: (ev: string, data: unknown) => void }).emit(
+          event,
+          payload
+        );
+      },
+      emitLobbyActivity: (payload) => {
+        (io.to("global_chat:lobby") as unknown as { emit: (ev: string, data: unknown) => void }).emit(
+          "global_chat:activity",
           payload
         );
       },
@@ -846,6 +903,105 @@ export function createAppServer() {
       if (groupId) {
         void socket.leave(`group:${groupId}`);
       }
+    });
+
+    (
+      socket as unknown as {
+        on: (ev: string, fn: (data: unknown) => void) => void;
+      }
+    ).on("global_chat:subscribe_lobby", () => {
+      void socket.join("global_chat:lobby");
+    });
+
+    (
+      socket as unknown as {
+        on: (ev: string, fn: (data: unknown) => void) => void;
+      }
+    ).on("global_chat:unsubscribe_lobby", () => {
+      void socket.leave("global_chat:lobby");
+    });
+
+    (
+      socket as unknown as {
+        on: (ev: string, fn: (data: unknown, cb?: (res: unknown) => void) => void) => void;
+      }
+    ).on("global_chat:join", async (raw, cb) => {
+      const channelId =
+        typeof (raw as { channelId?: unknown })?.channelId === "string"
+          ? (raw as { channelId: string }).channelId.trim()
+          : "";
+      if (!isValidGlobalChatChannel(channelId)) {
+        cb?.({ ok: false, error: "Invalid channel." });
+        return;
+      }
+      const prev = leaveAllGlobalChatChannels(socket.id);
+      for (const oldId of prev) {
+        if (oldId !== channelId) {
+          void socket.leave(`global_chat:${oldId}`);
+          broadcastGlobalChatMembers(oldId);
+        }
+      }
+      await socket.join(`global_chat:${channelId}`);
+      const identity = await resolveSocketIdentity(socket);
+      if (identity.userId) {
+        const user = await dataStore.getUserById(identity.userId);
+        if (user) {
+          const map = globalChatMembers.get(channelId) ?? new Map<string, GlobalChatOnlineMember>();
+          map.set(socket.id, {
+            userId: user.id,
+            playerId: user.playerId,
+            displayName: user.displayName,
+            avatarKey: user.avatarKey,
+          });
+          globalChatMembers.set(channelId, map);
+        }
+      }
+      broadcastGlobalChatMembers(channelId);
+      cb?.({ ok: true, members: getGlobalChatOnlineMembers(channelId) });
+    });
+
+    (
+      socket as unknown as {
+        on: (ev: string, fn: (data: unknown) => void) => void;
+      }
+    ).on("global_chat:leave", (raw) => {
+      const channelId =
+        typeof (raw as { channelId?: unknown })?.channelId === "string"
+          ? (raw as { channelId: string }).channelId.trim()
+          : "";
+      if (channelId) {
+        void socket.leave(`global_chat:${channelId}`);
+        const map = globalChatMembers.get(channelId);
+        if (map?.delete(socket.id)) {
+          broadcastGlobalChatMembers(channelId);
+        }
+      }
+    });
+
+    (
+      socket as unknown as {
+        on: (ev: string, fn: (data: unknown) => void) => void;
+      }
+    ).on("global_chat:typing", async (raw) => {
+      const channelId =
+        typeof (raw as { channelId?: unknown })?.channelId === "string"
+          ? (raw as { channelId: string }).channelId.trim()
+          : "";
+      const isTyping = Boolean((raw as { isTyping?: unknown })?.isTyping);
+      if (!isValidGlobalChatChannel(channelId)) return;
+      const identity = await resolveSocketIdentity(socket);
+      if (!identity.userId) return;
+      const user = await dataStore.getUserById(identity.userId);
+      if (!user) return;
+      (socket.to(`global_chat:${channelId}`) as unknown as { emit: (ev: string, data: unknown) => void }).emit(
+        "global_chat:typing",
+        {
+          channelId,
+          userId: user.id,
+          displayName: user.displayName,
+          isTyping,
+        }
+      );
     });
 
     (
@@ -1348,6 +1504,10 @@ export function createAppServer() {
 
     socket.on("disconnect", () => {
       socketMeta.delete(socket.id);
+      const affectedGlobalChannels = leaveAllGlobalChatChannels(socket.id);
+      for (const chId of affectedGlobalChannels) {
+        broadcastGlobalChatMembers(chId);
+      }
       const affectedVoice = voicePresence.leaveAllForSocket(socket.id);
       for (const cid of affectedVoice) {
         void dataStore.touchVoiceChannelActivity(cid).catch(() => {});
