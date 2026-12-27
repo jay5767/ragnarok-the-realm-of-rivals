@@ -93,6 +93,7 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [liveSec, setLiveSec] = useState(0);
   const [guessInput, setGuessInput] = useState("");
+  const [showLiveCount, setShowLiveCount] = useState(true);
   const [optimisticState, setOptimisticState] = useState<"idle" | "running" | "stopped">("idle");
   const [optimisticStoppedSec, setOptimisticStoppedSec] = useState<number | null>(null);
 
@@ -337,7 +338,9 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
 
   const isBlindTick =
     (view.phase === "FREE_FORM" && view.freeFormHidden && view.freeFormRunning) ||
-    (view.phase === "ATTEMPT" && effectiveRunning);
+    (view.phase === "ATTEMPT" &&
+      effectiveRunning &&
+      (!showLiveCount || view.mode === "guess_the_time"));
 
   const yourTimeValue =
     view.phase === "FREE_FORM"
@@ -417,8 +420,21 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
         </div>
 
         <div className="space-y-1.5 text-center">
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-emerald-500">
-            {view.mode === "guess_the_time" && view.phase === "REVEAL" ? "Actual Time" : "Your Time"}
+          <div className="flex items-center justify-center gap-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-emerald-500">
+              {view.mode === "guess_the_time" && view.phase === "REVEAL" ? "Actual Time" : "Your Time"}
+            </span>
+            {view.phase === "ATTEMPT" && view.mode !== "guess_the_time" && (
+              <button
+                type="button"
+                onClick={() => setShowLiveCount((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+                title={showLiveCount ? "Hide live count while running" : "Show live count while running"}
+              >
+                {showLiveCount ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                <span>{showLiveCount ? "Visible" : "Hidden"}</span>
+              </button>
+            )}
           </div>
           <div className="rounded-2xl bg-[#07090d] border-2 border-zinc-800 px-5 py-4 shadow-inner">
             <span className="font-mono text-3xl sm:text-4xl font-black tracking-wider text-lime-400 tabular-nums">
