@@ -704,7 +704,6 @@ export class RoomManager {
         room.status === "PLAYING" &&
         room.gameState !== null &&
         room.selectedGameId !== "football" &&
-        room.selectedGameId !== "tennis" &&
         room.selectedGameId !== "carrom"
       ) {
         const mod = this.registry.get(room.selectedGameId);

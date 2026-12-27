@@ -8,7 +8,7 @@ export const SITE_DEFAULT_DESCRIPTION =
 export const SITE_OG_IMAGE = `${SITE_ORIGIN}/logo.jpg`;
 export const SITE_AUTHOR = "Ashutosh Pandey";
 
-export const PRIVATE_LOCKED_GAME_IDS = new Set(["football", "tennis"]);
+export const PRIVATE_LOCKED_GAME_IDS = new Set(["football"]);
 
 export const PUBLIC_GAME_CATALOG: GameMeta[] = PLANNED_GAME_CATALOG.filter(
   (g) => FEATURE_FLAGS.enabledGameIds.includes(g.id) && !PRIVATE_LOCKED_GAME_IDS.has(g.id)

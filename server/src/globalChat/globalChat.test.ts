@@ -3,7 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Server } from "node:http";
 import { MemoryDataStore } from "../db/memoryStore.js";
 import type { AuthConfig } from "../auth/config.js";
-import { CSRF_COOKIE_NAME, USER_COOKIE_NAME, sha256WithSecret } from "../auth/crypto.js";
+import {
+  ADMIN_COOKIE_NAME,
+  CSRF_COOKIE_NAME,
+  USER_COOKIE_NAME,
+  sha256WithSecret,
+  signPayload,
+} from "../auth/crypto.js";
 import { createGlobalChatRouter } from "./routes.js";
 
 function makeTestConfig(): AuthConfig {
@@ -30,7 +36,10 @@ describe("Global Chat API", () => {
   let baseUrl = "";
   let aliceCookie = "";
   let bobCookie = "";
+  let adminCookie = "";
   const csrfToken = "test-csrf-token-globalchat-123";
+  const emittedEvents: Array<{ channelId: string; event: string }> = [];
+  const emittedLobby: Array<{ channelId: string; senderId: string }> = [];
 
   async function makeSessionCookie(userId: string): Promise<string> {
     const rawToken = `tok-${userId}`;
@@ -44,6 +53,8 @@ describe("Global Chat API", () => {
     const bob = await store.createUser({ email: "gc_bob@example.com", displayName: "Bob" });
     aliceCookie = await makeSessionCookie(alice.id);
     bobCookie = await makeSessionCookie(bob.id);
+    const adminSigned = signPayload({ role: "admin", exp: Date.now() + 60_000 }, cfg.sessionSecret);
+    adminCookie = `${ADMIN_COOKIE_NAME}=${encodeURIComponent(adminSigned)}; ${CSRF_COOKIE_NAME}=${csrfToken}`;
 
     const app = express();
     app.use(express.json());
@@ -55,6 +66,12 @@ describe("Global Chat API", () => {
           channelId === "general"
             ? [{ userId: alice.id, playerId: alice.playerId, displayName: alice.displayName, avatarKey: alice.avatarKey }]
             : [],
+        emitChannelEvent: (channelId, event) => {
+          emittedEvents.push({ channelId, event });
+        },
+        emitLobbyActivity: (payload) => {
+          emittedLobby.push({ channelId: payload.channelId, senderId: payload.senderId });
+        },
       })
     );
     server = await new Promise((resolve) => {
@@ -224,5 +241,42 @@ describe("Global Chat API", () => {
     const afterData = (await afterDel.json()) as { messages: Array<{ id: string }> };
     expect(afterData.messages.length).toBe(1);
     expect(afterData.messages[0]!.id).toBe(d2.message.id);
+
+    // Non-admin (Alice) cannot delete Bob's message
+    const nonAdminDel = await fetch(
+      `${baseUrl}/api/global-chat/channels/general/messages/${d2.message.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Cookie: aliceCookie,
+          "X-CSRF-Token": csrfToken,
+        },
+      }
+    );
+    expect(nonAdminDel.status).toBe(403);
+
+    // Admin check endpoint & admin delete on Bob's message
+    const adminCheck = await fetch(`${baseUrl}/api/global-chat/channels`, {
+      headers: { Cookie: adminCookie },
+    });
+    const adminCheckData = (await adminCheck.json()) as { isAdmin: boolean };
+    expect(adminCheckData.isAdmin).toBe(true);
+
+    const adminDel = await fetch(
+      `${baseUrl}/api/global-chat/channels/general/messages/${d2.message.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Cookie: adminCookie,
+          "X-CSRF-Token": csrfToken,
+        },
+      }
+    );
+    expect(adminDel.status).toBe(200);
+
+    // Verify real-time events were emitted for channel + lobby
+    expect(emittedEvents.some((e) => e.channelId === "general" && e.event === "global_chat:message")).toBe(true);
+    expect(emittedEvents.some((e) => e.channelId === "general" && e.event === "global_chat:deleted")).toBe(true);
+    expect(emittedLobby.some((e) => e.channelId === "general")).toBe(true);
   });
 });

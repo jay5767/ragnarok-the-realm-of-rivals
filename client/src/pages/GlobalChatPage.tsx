@@ -12,11 +12,14 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowDown,
   Edit2,
+  Gamepad2,
   Hash,
   Menu,
   MessagesSquare,
   Reply,
   Send,
+  Share2,
+  ShieldAlert,
   SmilePlus,
   Trash2,
   Users,
@@ -149,7 +152,7 @@ function renderFormattedText(text: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded bg-violet-950/70 border border-violet-500/30 px-1.5 py-0.5 font-mono text-[12px] text-violet-200"
+          className="rounded bg-violet-500/10 dark:bg-violet-950/70 border border-violet-500/30 px-1.5 py-0.5 font-mono text-[12px] text-violet-800 dark:text-violet-200"
         >
           {part.slice(1, -1)}
         </code>
@@ -159,13 +162,26 @@ function renderFormattedText(text: string): ReactNode[] {
   });
 }
 
+function extractRoomInvite(text: string): { code: string; gameId?: string } | null {
+  const tagMatch = text.match(/\[ROOM:([A-Za-z0-9]{4,8})(?::([a-z0-9-]+))?\]/i);
+  if (tagMatch) {
+    return { code: tagMatch[1]!.toUpperCase(), gameId: tagMatch[2] };
+  }
+  const urlMatch = text.match(/\/r\/([A-Za-z0-9]{4,8})\b/i);
+  if (urlMatch) {
+    return { code: urlMatch[1]!.toUpperCase() };
+  }
+  return null;
+}
+
 export function GlobalChatPage() {
   const { channelId: routeChannelId } = useParams<{ channelId?: string }>();
   const navigate = useNavigate();
   const { user, apiFetch } = useAuth();
-  const { connected, subscribeGlobalChat, subscribeGlobalChatLobby, emitGlobalChatTyping } = useSocket();
+  const { connected, room, subscribeGlobalChat, subscribeGlobalChatLobby, emitGlobalChatTyping } = useSocket();
 
   const [channels, setChannels] = useState<GlobalChatChannel[]>(DEFAULT_CHANNELS);
+  const [isAdmin, setIsAdmin] = useState(false);
   const activeChannelId = useMemo(() => {
     if (routeChannelId && DEFAULT_CHANNELS.some((c) => c.id === routeChannelId)) {
       return routeChannelId;
@@ -220,6 +236,7 @@ export function GlobalChatPage() {
       .then((data) => {
         if (!cancelled && data?.ok && Array.isArray(data.channels)) {
           setChannels(data.channels);
+          setIsAdmin(Boolean(data.isAdmin));
         }
       })
       .catch(() => {});
@@ -515,8 +532,8 @@ export function GlobalChatPage() {
     }, 3000);
   };
 
-  const sendMessage = async () => {
-    const trimmed = input.trim();
+  const sendMessage = async (overrideText?: string) => {
+    const trimmed = (overrideText ?? input).trim();
     if (!trimmed || sending || !user) return;
     setSending(true);
     setError(null);
@@ -538,7 +555,7 @@ export function GlobalChatPage() {
         setError(data?.error || "Could not send message.");
         return;
       }
-      setInput("");
+      if (!overrideText) setInput("");
       setReplyTo(null);
       if (data.message) {
         const sent = data.message as GlobalChatMessage;
@@ -666,7 +683,7 @@ export function GlobalChatPage() {
   const renderChannelList = () => (
     <div className="flex flex-col h-full">
       <div className="px-4 py-3.5 border-b border-[var(--border)] flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-violet-600/20 border border-violet-500/40 flex items-center justify-center text-violet-300">
+        <div className="w-8 h-8 rounded-lg bg-violet-500/15 border border-violet-500/40 flex items-center justify-center text-violet-600 dark:text-violet-300">
           <MessagesSquare className="w-4 h-4" />
         </div>
         <div className="min-w-0">
@@ -692,12 +709,12 @@ export function GlobalChatPage() {
                     onClick={() => switchChannel(ch.id)}
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-sm transition-colors ${
                       isActive
-                        ? "bg-violet-600/25 text-white border border-violet-500/40 font-semibold shadow-sm"
+                        ? "bg-violet-600/15 dark:bg-violet-600/25 text-violet-950 dark:text-white border border-violet-500/40 font-semibold shadow-sm"
                         : "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--surface)]"
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <Hash className={`w-4 h-4 shrink-0 ${isActive ? "text-violet-300" : "opacity-60"}`} />
+                      <Hash className={`w-4 h-4 shrink-0 ${isActive ? "text-violet-600 dark:text-violet-300" : "opacity-60"}`} />
                       <span className="truncate">{ch.name}</span>
                     </span>
                     <span className="flex items-center gap-1.5 shrink-0">
@@ -707,7 +724,7 @@ export function GlobalChatPage() {
                         </span>
                       )}
                       {ch.onlineCount > 0 && (
-                        <span className="text-[10px] font-mono text-emerald-400">
+                        <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
                           {ch.onlineCount}
                         </span>
                       )}
@@ -764,7 +781,7 @@ export function GlobalChatPage() {
     <div className="ctp-container py-4 sm:py-6">
       <div className="relative flex h-[calc(100vh-8.5rem)] min-h-[540px] rounded-2xl border border-[var(--border)] bg-[var(--card-bg)] overflow-hidden shadow-xl">
         {/* Desktop Left Channels Panel */}
-        <aside className="hidden md:flex w-60 shrink-0 flex-col border-r border-[var(--border)] bg-black/25">
+        <aside className="hidden md:flex w-60 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)]/70">
           {renderChannelList()}
         </aside>
 
@@ -775,7 +792,7 @@ export function GlobalChatPage() {
               className="fixed inset-0 bg-black/60"
               onClick={() => setMobileChannelsOpen(false)}
             />
-            <div className="relative z-10 w-64 max-w-[80vw] h-full bg-[#0d0a18] border-r border-[var(--border)] flex flex-col">
+            <div className="relative z-10 w-64 max-w-[80vw] h-full bg-[var(--card-bg)] border-r border-[var(--border)] flex flex-col">
               <button
                 type="button"
                 onClick={() => setMobileChannelsOpen(false)}
@@ -829,7 +846,7 @@ export function GlobalChatPage() {
                 }}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
                   membersOpen
-                    ? "border-violet-500/50 bg-violet-600/20 text-violet-200"
+                    ? "border-violet-500/50 bg-violet-600/15 dark:bg-violet-600/20 text-violet-900 dark:text-violet-200"
                     : "border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]"
                 }`}
                 aria-label="Toggle online members"
@@ -881,6 +898,13 @@ export function GlobalChatPage() {
                 const curDay = new Date(msg.createdAt).toDateString();
                 const showDateDivider = prevDay !== curDay;
                 const isOwn = Boolean(user && msg.senderId === user.id);
+                const canDelete = isOwn || isAdmin;
+                const isMentioned = Boolean(
+                  user &&
+                    (msg.content.toLowerCase().includes(`@${user.displayName.toLowerCase()}`) ||
+                      msg.content.includes(`@${user.playerId}`))
+                );
+                const roomInvite = extractRoomInvite(msg.content);
 
                 return (
                   <div key={msg.id} className="space-y-2">
@@ -894,7 +918,13 @@ export function GlobalChatPage() {
                       </div>
                     )}
 
-                    <div className="group relative flex items-start gap-3 rounded-xl px-2.5 py-2 hover:bg-[var(--surface)]/65 transition-colors">
+                    <div
+                      className={`group relative flex items-start gap-3 rounded-xl px-2.5 py-2 transition-colors ${
+                        isMentioned
+                          ? "bg-violet-500/12 border border-violet-500/35"
+                          : "hover:bg-[var(--surface)]/65"
+                      }`}
+                    >
                       <Link to={`/profile/${encodeURIComponent(msg.senderId)}`} className="shrink-0 mt-0.5">
                         <PixelAvatarBadge avatarKey={msg.senderAvatarKey} size={36} animated={false} />
                       </Link>
@@ -920,8 +950,8 @@ export function GlobalChatPage() {
 
                         {msg.replyTo && (
                           <div className="mt-1 mb-1.5 flex items-center gap-1.5 rounded-lg border-l-2 border-violet-500 bg-violet-500/10 px-2.5 py-1 text-xs text-[var(--muted)]">
-                            <Reply className="w-3 h-3 text-violet-400 shrink-0" />
-                            <span className="font-semibold text-violet-300 shrink-0">
+                            <Reply className="w-3 h-3 text-violet-500 dark:text-violet-400 shrink-0" />
+                            <span className="font-semibold text-violet-700 dark:text-violet-300 shrink-0">
                               {msg.replyTo.senderDisplayName}:
                             </span>
                             <span className="truncate">{msg.replyTo.content}</span>
@@ -952,9 +982,31 @@ export function GlobalChatPage() {
                             </button>
                           </form>
                         ) : (
-                          <p className="mt-0.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--text)]/95">
-                            {renderFormattedText(msg.content)}
-                          </p>
+                          <>
+                            <p className="mt-0.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-[var(--text)]/95">
+                              {renderFormattedText(msg.content)}
+                            </p>
+                            {roomInvite && (
+                              <div className="mt-2 inline-flex items-center gap-3 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3 py-2">
+                                <Gamepad2 className="w-4 h-4 text-violet-500 dark:text-violet-300 shrink-0" />
+                                <div className="text-xs">
+                                  <div className="font-bold text-[var(--text)]">
+                                    Game Room Invite {roomInvite.gameId ? `• ${roomInvite.gameId}` : ""}
+                                  </div>
+                                  <div className="font-mono text-[11px] text-[var(--muted)]">
+                                    Code: {roomInvite.code}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/r/${encodeURIComponent(roomInvite.code)}`)}
+                                  className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold shrink-0"
+                                >
+                                  Join Room
+                                </button>
+                              </div>
+                            )}
+                          </>
                         )}
 
                         {msg.reactions.length > 0 && (
@@ -967,7 +1019,7 @@ export function GlobalChatPage() {
                                 disabled={!user}
                                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs border transition-colors ${
                                   r.reactedByMe
-                                    ? "border-violet-500 bg-violet-600/25 text-violet-200"
+                                    ? "border-violet-500 bg-violet-600/15 dark:bg-violet-600/25 text-violet-900 dark:text-violet-200"
                                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]"
                                 }`}
                               >
@@ -980,77 +1032,81 @@ export function GlobalChatPage() {
                       </div>
 
                       {/* Hover Action Toolbar */}
-                      {user && editingMsg?.id !== msg.id && (
+                      {(user || isAdmin) && editingMsg?.id !== msg.id && (
                         <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 bg-[var(--card-bg)] border border-[var(--border)] rounded-lg px-1 py-0.5 shadow-md">
-                          <div className="relative">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setReactionPickerId((cur) => (cur === msg.id ? null : msg.id))
-                              }
-                              className="p-1 rounded hover:bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]"
-                              title="Add reaction"
-                            >
-                              <SmilePlus className="w-3.5 h-3.5" />
-                            </button>
-                            {reactionPickerId === msg.id && (
-                              <div className="absolute right-0 bottom-full mb-1 z-20 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[#141022] p-1.5 shadow-xl">
-                                {QUICK_EMOJIS.map((em) => (
-                                  <button
-                                    key={em}
-                                    type="button"
-                                    onClick={() => void handleReaction(msg.id, em)}
-                                    className="p-1 rounded hover:bg-violet-600/30 text-sm"
-                                  >
-                                    {em}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => setReplyTo(msg)}
-                            className="p-1 rounded hover:bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]"
-                            title="Reply"
-                          >
-                            <Reply className="w-3.5 h-3.5" />
-                          </button>
-
-                          {isOwn && (
+                          {user && (
                             <>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setReactionPickerId((cur) => (cur === msg.id ? null : msg.id))
+                                  }
+                                  className="p-1 rounded hover:bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]"
+                                  title="Add reaction"
+                                >
+                                  <SmilePlus className="w-3.5 h-3.5" />
+                                </button>
+                                {reactionPickerId === msg.id && (
+                                  <div className="absolute right-0 bottom-full mb-1 z-20 flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--card-bg)] p-1.5 shadow-xl">
+                                    {QUICK_EMOJIS.map((em) => (
+                                      <button
+                                        key={em}
+                                        type="button"
+                                        onClick={() => void handleReaction(msg.id, em)}
+                                        className="p-1 rounded hover:bg-violet-600/20 text-sm"
+                                      >
+                                        {em}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setEditingMsg(msg);
-                                  setEditText(msg.content);
-                                }}
+                                onClick={() => setReplyTo(msg)}
                                 className="p-1 rounded hover:bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]"
-                                title="Edit message"
+                                title="Reply"
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Reply className="w-3.5 h-3.5" />
                               </button>
-
-                              {confirmDeleteId === msg.id ? (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDelete(msg.id)}
-                                  className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
-                                >
-                                  Confirm
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(msg.id)}
-                                  className="p-1 rounded hover:bg-rose-500/20 text-[var(--muted)] hover:text-rose-400"
-                                  title="Delete message"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
                             </>
+                          )}
+
+                          {isOwn && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMsg(msg);
+                                setEditText(msg.content);
+                              }}
+                              className="p-1 rounded hover:bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--text)]"
+                              title="Edit message"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canDelete && (
+                            confirmDeleteId === msg.id ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleDelete(msg.id)}
+                                className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
+                              >
+                                Confirm
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(msg.id)}
+                                className="p-1 rounded hover:bg-rose-500/20 text-[var(--muted)] hover:text-rose-500"
+                                title={isAdmin && !isOwn ? "Admin delete message" : "Delete message"}
+                              >
+                                {isAdmin && !isOwn ? <ShieldAlert className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                              </button>
+                            )
                           )}
                         </div>
                       )}
@@ -1112,6 +1168,22 @@ export function GlobalChatPage() {
 
             {user ? (
               <div className="flex items-end gap-2">
+                {room?.code && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void sendMessage(
+                        `Join my RAGNAROK room! [ROOM:${room.code}:${room.selectedGameId}]`
+                      )
+                    }
+                    disabled={sending}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/40 bg-violet-500/10 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 px-3 py-2.5 text-xs font-bold shrink-0"
+                    title={`Share room ${room.code}`}
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Share Room</span>
+                  </button>
+                )}
                 <textarea
                   rows={1}
                   value={input}
@@ -1146,7 +1218,7 @@ export function GlobalChatPage() {
 
         {/* Desktop Right Online Members Panel */}
         {membersOpen && (
-          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-l border-[var(--border)] bg-black/25">
+          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-l border-[var(--border)] bg-[var(--surface)]/70">
             {renderMembersList()}
           </aside>
         )}
@@ -1158,7 +1230,7 @@ export function GlobalChatPage() {
               className="fixed inset-0 bg-black/60"
               onClick={() => setMobileMembersOpen(false)}
             />
-            <div className="relative z-10 w-64 max-w-[80vw] h-full bg-[#0d0a18] border-l border-[var(--border)] flex flex-col">
+            <div className="relative z-10 w-64 max-w-[80vw] h-full bg-[var(--card-bg)] border-l border-[var(--border)] flex flex-col">
               <button
                 type="button"
                 onClick={() => setMobileMembersOpen(false)}

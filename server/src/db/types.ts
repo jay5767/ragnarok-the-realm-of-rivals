@@ -605,7 +605,7 @@ export interface IDataStore {
     senderId: string,
     content: string
   ): Promise<GlobalChatMessageViewRecord | null>;
-  deleteGlobalChatMessage(messageId: string, actorId: string): Promise<boolean>;
+  deleteGlobalChatMessage(messageId: string, actorId: string, isAdmin?: boolean): Promise<boolean>;
   toggleGlobalChatMessageReaction(
     messageId: string,
     userId: string,

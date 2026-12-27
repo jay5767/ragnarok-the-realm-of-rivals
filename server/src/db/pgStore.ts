@@ -3062,11 +3062,16 @@ export class PgDataStore implements IDataStore {
     return this.getGlobalChatMessageById(messageId, senderId);
   }
 
-  async deleteGlobalChatMessage(messageId: string, actorId: string): Promise<boolean> {
-    const res = await this.pool.query(
-      `UPDATE global_chat_messages SET deleted_at = NOW() WHERE id = $1 AND sender_id = $2 AND deleted_at IS NULL`,
-      [messageId, actorId]
-    );
+  async deleteGlobalChatMessage(messageId: string, actorId: string, isAdmin = false): Promise<boolean> {
+    const res = isAdmin
+      ? await this.pool.query(
+          `UPDATE global_chat_messages SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
+          [messageId]
+        )
+      : await this.pool.query(
+          `UPDATE global_chat_messages SET deleted_at = NOW() WHERE id = $1 AND sender_id = $2 AND deleted_at IS NULL`,
+          [messageId, actorId]
+        );
     return (res.rowCount ?? 0) > 0;
   }
 

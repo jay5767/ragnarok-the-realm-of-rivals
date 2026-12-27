@@ -4,7 +4,7 @@ import { MotionConfig } from "framer-motion";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { SoundProvider } from "./context/SoundContext";
 import { ToastProvider } from "./components/Toast";
-import { SocketProvider } from "./context/SocketContext";
+import { SocketProvider, useSocket } from "./context/SocketContext";
 import { VoiceProvider } from "./context/VoiceContext";
 import { AuthProvider } from "./auth/AuthContext";
 import { LoginModal } from "./auth/LoginModal";
@@ -64,7 +64,9 @@ registerAllClientGames();
 
 function AppShell() {
   const location = useLocation();
+  const { connected } = useSocket();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [showReconnectBanner, setShowReconnectBanner] = useState(false);
   const hideSidebar =
     location.pathname.startsWith("/r/") || location.pathname.startsWith("/join");
 
@@ -72,9 +74,27 @@ function AppShell() {
     setMobileSidebarOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (connected) {
+      setShowReconnectBanner(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowReconnectBanner(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [connected]);
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
       <Header onOpenSidebar={hideSidebar ? undefined : () => setMobileSidebarOpen(true)} />
+      {showReconnectBanner && !connected && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-amber-500/15 border-b border-amber-500/35 text-amber-800 dark:text-amber-200 px-4 py-1.5 text-xs font-semibold text-center"
+        >
+          Connecting to RAGNAROK server (waking up or reconnecting)…
+        </div>
+      )}
       <div className="flex-1 flex min-w-0">
         {!hideSidebar && (
           <LeftSidebar

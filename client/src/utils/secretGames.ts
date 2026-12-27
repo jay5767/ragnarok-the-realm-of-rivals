@@ -1,4 +1,4 @@
-export const LOCKED_GAME_IDS = new Set(["football", "tennis"]);
+export const LOCKED_GAME_IDS = new Set(["football"]);
 
 let secretGamesUnlocked = false;
 

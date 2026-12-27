@@ -40,7 +40,6 @@ export function GameMiniPreview({ gameId }: { gameId: string }) {
         {gameId === "dots-and-boxes" && <DotsMini tick={tick} />}
         {gameId === "football" && <FootballMini stopAnimations={stopAnimations} />}
         {gameId === "carrom" && <CarromMini stopAnimations={stopAnimations} />}
-        {gameId === "tennis" && <TennisMini stopAnimations={stopAnimations} />}
       </div>
     </div>
   );
@@ -357,19 +356,6 @@ function CarromMini({ stopAnimations }: { stopAnimations: boolean }) {
         animate={stopAnimations ? { y: 46 } : { y: [46, 24, 46] }}
         transition={stopAnimations ? undefined : { repeat: Infinity, duration: 1.5, ease: "easeOut" }}
         className="absolute left-6 h-3 w-3 rounded-full bg-[#f0d47a] border border-black/60"
-      />
-    </div>
-  );
-}
-
-function TennisMini({ stopAnimations }: { stopAnimations: boolean }) {
-  return (
-    <div className="relative w-44 h-16 rounded-lg border border-white/40 bg-[#1f6fb8]/80 overflow-hidden">
-      <div className="absolute inset-y-0 left-1/2 w-0.5 bg-white/80" />
-      <motion.div
-        animate={stopAnimations ? { x: 82, y: 28 } : { x: [14, 152, 14], y: [18, 42, 18] }}
-        transition={stopAnimations ? undefined : { repeat: Infinity, duration: 1.4, ease: "easeInOut" }}
-        className="absolute h-3 w-3 rounded-full bg-[#ccff00] shadow"
       />
     </div>
   );

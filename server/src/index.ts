@@ -1533,9 +1533,6 @@ export function createAppServer() {
     for (const room of roomManager.tickGame("football", now)) {
       broadcastRoom(room);
     }
-    for (const room of roomManager.tickGame("tennis", now)) {
-      broadcastRoom(room);
-    }
     for (const room of roomManager.tickGame("carrom", now)) {
       broadcastRoom(room);
     }

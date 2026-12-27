@@ -2455,9 +2455,10 @@ export class MemoryDataStore implements IDataStore {
     return this.toGlobalChatMessageView(m, senderId);
   }
 
-  async deleteGlobalChatMessage(messageId: string, actorId: string): Promise<boolean> {
+  async deleteGlobalChatMessage(messageId: string, actorId: string, isAdmin = false): Promise<boolean> {
     const m = this.globalChatMessages.get(messageId);
-    if (!m || m.deletedAt || m.senderId !== actorId) return false;
+    if (!m || m.deletedAt) return false;
+    if (!isAdmin && m.senderId !== actorId) return false;
     m.deletedAt = new Date().toISOString();
     return true;
   }

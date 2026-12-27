@@ -1,7 +1,7 @@
 import express, { type Request, type Response, type Router } from "express";
 import { z } from "zod";
 import type { AuthConfig } from "../auth/config.js";
-import { requireCsrf, resolveUserFromRequest } from "../auth/routes.js";
+import { requireCsrf, resolveUserFromRequest, verifyAdminFromRequest } from "../auth/routes.js";
 import type { IDataStore, UserRecord } from "../db/types.js";
 
 export interface GlobalChatChannelDef {
@@ -110,9 +110,11 @@ export function createGlobalChatRouter(opts: {
     return channelId;
   }
 
-  router.get("/api/global-chat/channels", (_req, res) => {
+  router.get("/api/global-chat/channels", (req, res) => {
+    const isAdmin = Boolean(verifyAdminFromRequest(req, getConfig()));
     res.json({
       ok: true,
+      isAdmin,
       channels: GLOBAL_CHAT_CHANNELS.map((c) => ({
         ...c,
         onlineCount: getChannelOnlineMembers(c.id).length,
@@ -222,20 +224,25 @@ export function createGlobalChatRouter(opts: {
   router.delete("/api/global-chat/channels/:channelId/messages/:messageId", requireCsrf, async (req, res) => {
     const channelId = validateChannel(req, res);
     if (!channelId) return;
-    const user = await requireAuth(req, res);
-    if (!user) return;
+    const isAdmin = Boolean(verifyAdminFromRequest(req, getConfig()));
+    const user = await resolveUserFromRequest(req, store, getConfig());
+    if (!user && !isAdmin) {
+      res.status(401).json({ ok: false, error: "Sign in required to participate in Global Chat." });
+      return;
+    }
 
-    const existing = await store.getGlobalChatMessageById(String(req.params.messageId ?? ""), user.id);
+    const viewerId = user?.id ?? null;
+    const existing = await store.getGlobalChatMessageById(String(req.params.messageId ?? ""), viewerId);
     if (!existing || existing.channelId !== channelId) {
       res.status(404).json({ ok: false, error: "Message not found." });
       return;
     }
-    if (existing.senderId !== user.id) {
+    if (!isAdmin && existing.senderId !== user?.id) {
       res.status(403).json({ ok: false, error: "You can only delete your own messages." });
       return;
     }
 
-    const ok = await store.deleteGlobalChatMessage(existing.id, user.id);
+    const ok = await store.deleteGlobalChatMessage(existing.id, user?.id ?? "admin", isAdmin);
     if (!ok) {
       res.status(404).json({ ok: false, error: "Message not found." });
       return;

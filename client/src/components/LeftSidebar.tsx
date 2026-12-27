@@ -55,8 +55,22 @@ export function LeftSidebar({ mobileOpen, onCloseMobile }: LeftSidebarProps) {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { user, apiFetch } = useAuth();
-  const { subscribeDmEvents } = useSocket();
+  const { subscribeDmEvents, subscribeGlobalChatLobby } = useSocket();
   const [dmUnread, setDmUnread] = useState(0);
+  const [globalChatUnread, setGlobalChatUnread] = useState(0);
+
+  useEffect(() => {
+    if (location.pathname.startsWith("/global-chat")) {
+      setGlobalChatUnread(0);
+      return;
+    }
+    return subscribeGlobalChatLobby({
+      onActivity: ({ senderId }) => {
+        if (user && senderId === user.id) return;
+        setGlobalChatUnread((c) => c + 1);
+      },
+    });
+  }, [location.pathname, subscribeGlobalChatLobby, user]);
 
   useEffect(() => {
     if (!user) {
@@ -227,7 +241,12 @@ export function LeftSidebar({ mobileOpen, onCloseMobile }: LeftSidebarProps) {
     { id: "home", label: "Home", Icon: Home },
     { id: "discover", label: "Discover Games", Icon: Compass },
     { id: "community", label: "Friends & Community", Icon: Users },
-    { id: "global-chat", label: "Global Chat", Icon: MessagesSquare },
+    {
+      id: "global-chat",
+      label: "Global Chat",
+      Icon: MessagesSquare,
+      badge: globalChatUnread > 0 ? (globalChatUnread > 99 ? "99+" : String(globalChatUnread)) : undefined,
+    },
     {
       id: "messages",
       label: "Messages",
