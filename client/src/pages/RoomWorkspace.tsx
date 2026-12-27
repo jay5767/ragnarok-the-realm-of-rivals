@@ -367,7 +367,6 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
                 <span>Waiting for host to hit Play Again, switch games, or return to the lobby.</span>
               </div>
             )}
-            <ReactionBar />
           </div>
           <div className="lg:col-span-5">
             <Scoreboard
