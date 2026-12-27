@@ -120,7 +120,7 @@ export function PublicProfilePage() {
             <PixelAvatarBadge avatarKey={user.avatarKey} size={64} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="fx-ember text-2xl sm:text-3xl font-extrabold truncate">
+                <h1 className="fx-ember text-2xl sm:text-3xl font-extrabold break-words">
                   {user.displayName}
                 </h1>
                 {totals.globalRank && (
