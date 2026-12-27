@@ -84,7 +84,9 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   const [hapticsOn, setHapticsOn] = useState<boolean>(() => isHapticsEnabled());
   const [sfxVolume, setSfxVolumeState] = useState<number>(() => {
     if (typeof window === "undefined") return 0.8;
-    const raw = Number(localStorage.getItem(SFX_VOL_KEY));
+    const rawStr = localStorage.getItem(SFX_VOL_KEY);
+    if (rawStr === null || rawStr.trim() === "") return 0.8;
+    const raw = Number(rawStr);
     return Number.isFinite(raw) && raw >= 0 && raw <= 1 ? raw : 0.8;
   });
   const setSfxVolume = useCallback((vol: number) => {
