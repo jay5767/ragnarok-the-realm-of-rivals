@@ -292,7 +292,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-red-500 bg-[var(--surface)] shadow-md text-red-700 dark:text-red-200",
     chatBadgeClasses:
       "border-red-500/45 bg-red-500/15 text-red-700 dark:text-red-200",
-    sound: "error",
+    sound: "emote_stupid",
   },
 };
 

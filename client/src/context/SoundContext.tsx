@@ -36,7 +36,8 @@ export type SoundKind =
   | "emote_cooked"
   | "emote_w"
   | "emote_l"
-  | "emote_cmon_bruh";
+  | "emote_cmon_bruh"
+  | "emote_stupid";
 
 interface SoundContextValue {
   soundOn: boolean;
@@ -72,6 +73,7 @@ const SAMPLE_URLS: Partial<Record<SoundKind, string>> = {
   emote_w: "/sounds/emotes/w.mp3",
   emote_l: "/sounds/emotes/l.mp3",
   emote_cmon_bruh: "/sounds/emotes/cmon-bruh.mp3",
+  emote_stupid: "/sounds/emotes/stupid.mp3",
 };
 
 export function SoundProvider({ children }: { children: ReactNode }) {
