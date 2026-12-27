@@ -46,7 +46,7 @@ export function clampElapsedMs(
     return { ok: false, error: "Invalid elapsed time." };
   }
   const safeWindow = Math.max(0, serverWindowMs);
-  if (claimedMs > safeWindow + 800) {
+  if (claimedMs > safeWindow + 1200) {
     return { ok: true, ms: safeWindow };
   }
   return { ok: true, ms: claimedMs };

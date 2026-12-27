@@ -216,8 +216,10 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
   const handleStopClock = useCallback(() => {
     if (!effectiveRunning) return;
     const start = clientStartPerfRef.current;
-    const elapsedMs = start !== null ? Math.max(10, Math.round(performance.now() - start)) : undefined;
-    const frozenSec = elapsedMs !== undefined ? elapsedMs / 1000 : liveSec;
+    const offsetMs = view?.mode === "guess_the_time" ? 0 : 1000;
+    const elapsedMs =
+      start !== null ? Math.max(10, Math.round(performance.now() - start) + offsetMs) : undefined;
+    const frozenSec = elapsedMs !== undefined ? elapsedMs / 1000 : liveSec + offsetMs / 1000;
     setErrorMsg(null);
     setOptimisticState("stopped");
     setOptimisticStoppedSec(frozenSec);
@@ -228,7 +230,7 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
         setErrorMsg(res.error ?? "Could not stop clock.");
       }
     });
-  }, [effectiveRunning, liveSec, playSimpleClick, sendAction]);
+  }, [effectiveRunning, liveSec, playSimpleClick, sendAction, view?.mode]);
 
   const handleFreeToggle = useCallback(() => {
     if (submitting) return;
