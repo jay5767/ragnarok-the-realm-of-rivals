@@ -34,6 +34,7 @@ interface StopwatchView {
   mode: StopwatchMode;
   modeLabel: string;
   isTurnBased: boolean;
+  showLiveCount?: boolean;
   phase: "ATTEMPT" | "GUESS_INPUT" | "REVEAL" | "FREE_FORM";
   round: number;
   totalRounds: number;
@@ -93,7 +94,6 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [liveSec, setLiveSec] = useState(0);
   const [guessInput, setGuessInput] = useState("");
-  const [showLiveCount, setShowLiveCount] = useState(true);
   const [optimisticState, setOptimisticState] = useState<"idle" | "running" | "stopped">("idle");
   const [optimisticStoppedSec, setOptimisticStoppedSec] = useState<number | null>(null);
 
@@ -336,6 +336,8 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
           ? "??:??.??"
           : formatLedTime(view.targetSec);
 
+  const showLiveCount = view.showLiveCount !== false;
+
   const isBlindTick =
     (view.phase === "FREE_FORM" && view.freeFormHidden && view.freeFormRunning) ||
     (view.phase === "ATTEMPT" &&
@@ -425,15 +427,22 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
               {view.mode === "guess_the_time" && view.phase === "REVEAL" ? "Actual Time" : "Your Time"}
             </span>
             {view.phase === "ATTEMPT" && view.mode !== "guess_the_time" && (
-              <button
-                type="button"
-                onClick={() => setShowLiveCount((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
-                title={showLiveCount ? "Hide live count while running" : "Show live count while running"}
-              >
-                {showLiveCount ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                <span>{showLiveCount ? "Visible" : "Hidden"}</span>
-              </button>
+              isHost ? (
+                <button
+                  type="button"
+                  onClick={() => void sendAction("toggle_live_count")}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+                  title={showLiveCount ? "Hide live count for all players" : "Show live count for all players"}
+                >
+                  {showLiveCount ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  <span>{showLiveCount ? "Visible" : "Hidden"}</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)]">
+                  {showLiveCount ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  <span>{showLiveCount ? "Visible" : "Hidden"}</span>
+                </span>
+              )
             )}
           </div>
           <div className="rounded-2xl bg-[#07090d] border-2 border-zinc-800 px-5 py-4 shadow-inner">
@@ -442,7 +451,7 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
               effectiveRunning &&
               showLiveCount &&
               view.mode !== "guess_the_time"
-                ? String(1 + Math.floor(liveSec))
+                ? formatLedTime(liveSec + 1)
                 : formatLedTime(yourTimeValue)}
             </span>
           </div>

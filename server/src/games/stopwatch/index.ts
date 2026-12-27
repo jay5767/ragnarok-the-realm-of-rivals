@@ -46,6 +46,7 @@ export const stopwatchSettingsSchema = z.object({
   dontGoOverMaxSec: z.coerce.number().int().min(8).max(40),
   relayTargetSec: z.coerce.number().int().min(5).max(60),
   relayCoop: z.boolean(),
+  showLiveCount: z.boolean().default(true),
 });
 
 const STOPWATCH_META: GameMeta = {
@@ -79,6 +80,7 @@ const STOPWATCH_META: GameMeta = {
     dontGoOverMaxSec: 25,
     relayTargetSec: 15,
     relayCoop: false,
+    showLiveCount: true,
   },
   settingsSchema: [
     {
@@ -113,6 +115,12 @@ const STOPWATCH_META: GameMeta = {
       min: 1,
       max: 10,
       step: 1,
+    },
+    {
+      key: "showLiveCount",
+      label: "Show Live Count",
+      type: "boolean",
+      description: "Show running timer to players (off = hidden blind mode). Only host can change.",
     },
     {
       key: "targetMinSec",
@@ -822,6 +830,24 @@ export const stopwatchServerModule: ServerGameModule<StopwatchState, StopwatchSe
       return { state, changed: false };
     }
 
+    if (eventType === "toggle_live_count") {
+      const actor = state.players.find((p) => p.id === playerId);
+      if (!actor?.isHost) {
+        return { state, changed: false, error: "Only the host can change live count visibility." };
+      }
+      const next = state.settings.showLiveCount === false;
+      return {
+        state: {
+          ...state,
+          settings: {
+            ...state.settings,
+            showLiveCount: next,
+          },
+        },
+        changed: true,
+      };
+    }
+
     if (eventType === "start_clock") {
       if (state.phase !== "ATTEMPT") return { state, changed: false };
       const turnBased = isTurnBasedMode(state.settings);
@@ -1289,6 +1315,7 @@ export const stopwatchServerModule: ServerGameModule<StopwatchState, StopwatchSe
       modeLabel: MODE_LABELS[state.settings.mode],
       playStyle: state.settings.playStyle,
       isTurnBased: isTurnBasedMode(state.settings),
+      showLiveCount: state.settings.showLiveCount !== false,
       tolerance: state.settings.tolerance,
       phase: state.phase,
       round: state.round,

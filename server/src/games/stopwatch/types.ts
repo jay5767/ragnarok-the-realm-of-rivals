@@ -37,6 +37,7 @@ export interface StopwatchSettings {
   dontGoOverMaxSec: number;
   relayTargetSec: number;
   relayCoop: boolean;
+  showLiveCount?: boolean;
 }
 
 export interface StopwatchAttemptRecord {
