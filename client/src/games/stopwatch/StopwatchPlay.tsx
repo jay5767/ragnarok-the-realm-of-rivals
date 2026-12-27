@@ -82,7 +82,7 @@ function formatDeltaBadge(deltaSec: number): { value: string; tag: string; tone:
 
 export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
   const { leaveRoom } = useSocket();
-  const { playSound } = useSound();
+  const { soundOn, sfxVolume } = useSound();
   const view = room.gameView as StopwatchView | undefined;
   const gameMeta = PLANNED_GAME_CATALOG.find((g) => g.id === "stopwatch");
 
@@ -91,19 +91,68 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [liveSec, setLiveSec] = useState(0);
   const [guessInput, setGuessInput] = useState("");
+  const [optimisticState, setOptimisticState] = useState<"idle" | "running" | "stopped">("idle");
+  const [optimisticStoppedSec, setOptimisticStoppedSec] = useState<number | null>(null);
 
   const clientStartPerfRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const actionLockRef = useRef(false);
+
+  const playSimpleClick = useCallback(() => {
+    if (!soundOn || sfxVolume <= 0) return;
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new Ctx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") {
+        void ctx.resume();
+      }
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(1050, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.016);
+      const vol = Math.min(1, Math.max(0.05, sfxVolume)) * 0.28;
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.02);
+    } catch {
+      // ignore audio errors
+    }
+  }, [soundOn, sfxVolume]);
 
   const isHost = room.players.some((p) => p.id === room.selfId && p.isHost);
 
   // Reset local timer state on new round/phase
   useEffect(() => {
     setErrorMsg(null);
+    actionLockRef.current = false;
+    setOptimisticState("idle");
+    setOptimisticStoppedSec(null);
     if (!view?.isMyClockRunning && !view?.freeFormRunning) {
       clientStartPerfRef.current = null;
       setLiveSec(0);
     }
-  }, [view?.round, view?.phase, view?.isMyClockRunning, view?.freeFormRunning]);
+  }, [view?.round, view?.phase]);
+
+  // Clear optimistic running once server confirms attempt or running state
+  useEffect(() => {
+    if (view?.myAttempt) {
+      setOptimisticState("stopped");
+      setOptimisticStoppedSec(view.myAttempt.elapsedSec);
+    }
+  }, [view?.myAttempt]);
+
+  const effectiveRunning =
+    view?.phase === "ATTEMPT" &&
+    (optimisticState === "running" || (optimisticState === "idle" && Boolean(view.isMyClockRunning)));
 
   // Smooth 60fps clock tick while running
   useEffect(() => {
@@ -124,7 +173,7 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
       return () => window.cancelAnimationFrame(raf);
     }
 
-    if (!view.isMyClockRunning) {
+    if (!effectiveRunning) {
       return;
     }
 
@@ -139,47 +188,57 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
     };
     raf = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(raf);
-  }, [view]);
+  }, [view, effectiveRunning]);
 
-  const handleStartClock = useCallback(async () => {
-    if (submitting) return;
+  const handleStartClock = useCallback(() => {
+    if (actionLockRef.current || effectiveRunning || optimisticState === "stopped" || view?.myAttempt) return;
+    actionLockRef.current = true;
     setErrorMsg(null);
-    setSubmitting(true);
-    clientStartPerfRef.current = performance.now();
-    playSound("tap");
-    const res = await sendAction("start_clock");
-    setSubmitting(false);
-    if (!res.ok) {
-      clientStartPerfRef.current = null;
-      setErrorMsg(res.error ?? "Could not start clock.");
-    }
-  }, [playSound, sendAction, submitting]);
+    const nowPerf = performance.now();
+    clientStartPerfRef.current = nowPerf;
+    setLiveSec(0);
+    setOptimisticState("running");
+    playSimpleClick();
+    void sendAction("start_clock").then((res) => {
+      actionLockRef.current = false;
+      if (!res.ok) {
+        clientStartPerfRef.current = null;
+        setOptimisticState("idle");
+        setLiveSec(0);
+        setErrorMsg(res.error ?? "Could not start clock.");
+      }
+    });
+  }, [effectiveRunning, optimisticState, playSimpleClick, sendAction, view?.myAttempt]);
 
-  const handleStopClock = useCallback(async () => {
-    if (submitting) return;
-    setErrorMsg(null);
-    setSubmitting(true);
+  const handleStopClock = useCallback(() => {
+    if (!effectiveRunning) return;
     const start = clientStartPerfRef.current;
     const elapsedMs = start !== null ? Math.max(10, Math.round(performance.now() - start)) : undefined;
-    playSound("success");
-    const res = await sendAction("stop_clock", { elapsedMs });
-    setSubmitting(false);
-    if (!res.ok) {
-      setErrorMsg(res.error ?? "Could not stop clock.");
-    }
-  }, [playSound, sendAction, submitting]);
+    const frozenSec = elapsedMs !== undefined ? elapsedMs / 1000 : liveSec;
+    setErrorMsg(null);
+    setOptimisticState("stopped");
+    setOptimisticStoppedSec(frozenSec);
+    setLiveSec(frozenSec);
+    playSimpleClick();
+    void sendAction("stop_clock", { elapsedMs }).then((res) => {
+      if (!res.ok) {
+        setErrorMsg(res.error ?? "Could not stop clock.");
+      }
+    });
+  }, [effectiveRunning, liveSec, playSimpleClick, sendAction]);
 
-  const handleFreeToggle = useCallback(async () => {
+  const handleFreeToggle = useCallback(() => {
     if (submitting) return;
     setErrorMsg(null);
+    playSimpleClick();
     setSubmitting(true);
-    playSound("tap");
-    const res = await sendAction("free_toggle");
-    setSubmitting(false);
-    if (!res.ok) {
-      setErrorMsg(res.error ?? "Could not toggle stopwatch.");
-    }
-  }, [playSound, sendAction, submitting]);
+    void sendAction("free_toggle").then((res) => {
+      setSubmitting(false);
+      if (!res.ok) {
+        setErrorMsg(res.error ?? "Could not toggle stopwatch.");
+      }
+    });
+  }, [playSimpleClick, sendAction, submitting]);
 
   const handleSubmitGuess = async (e: FormEvent) => {
     e.preventDefault();
@@ -210,24 +269,24 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
 
       if (view.phase === "FREE_FORM") {
         e.preventDefault();
-        void handleFreeToggle();
+        handleFreeToggle();
         return;
       }
       if (view.phase === "ATTEMPT") {
         const myTurn = !view.isTurnBased || view.activePlayerId === room.selfId;
         if (!myTurn) return;
-        if (view.isMyClockRunning) {
+        if (effectiveRunning) {
           e.preventDefault();
-          void handleStopClock();
-        } else if (!view.myAttempt) {
+          handleStopClock();
+        } else if (!view.myAttempt && optimisticState !== "stopped") {
           e.preventDefault();
-          void handleStartClock();
+          handleStartClock();
         }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [view, room.selfId, howToOpen, handleFreeToggle, handleStartClock, handleStopClock]);
+  }, [view, room.selfId, howToOpen, effectiveRunning, optimisticState, handleFreeToggle, handleStartClock, handleStopClock]);
 
   const standingsRows = useMemo(() => {
     if (!view) return [];
@@ -276,7 +335,7 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
 
   const isBlindTick =
     (view.phase === "FREE_FORM" && view.freeFormHidden && view.freeFormRunning) ||
-    (view.mode === "guess_the_time" && view.phase === "ATTEMPT" && view.isMyClockRunning);
+    (view.mode === "guess_the_time" && view.phase === "ATTEMPT" && effectiveRunning);
 
   const yourTimeValue =
     view.phase === "FREE_FORM"
@@ -285,13 +344,15 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
         : liveSec
       : view.myAttempt
         ? view.myAttempt.elapsedSec
-        : view.isMyClockRunning
-          ? isBlindTick
-            ? null
-            : liveSec
-          : view.mode === "guess_the_time" && view.phase === "REVEAL" && view.runnerElapsedSec !== null
-            ? view.runnerElapsedSec
-            : 0;
+        : optimisticStoppedSec !== null
+          ? optimisticStoppedSec
+          : effectiveRunning
+            ? isBlindTick
+              ? null
+              : liveSec
+            : view.mode === "guess_the_time" && view.phase === "REVEAL" && view.runnerElapsedSec !== null
+              ? view.runnerElapsedSec
+              : 0;
 
   const activeAttempt =
     view.myAttempt ??
@@ -394,15 +455,18 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
             <button
               type="button"
               disabled={submitting}
-              onClick={() => void handleFreeToggle()}
-              className={`w-44 h-44 rounded-full font-extrabold text-2xl tracking-wide text-white shadow-[0_12px_0_rgba(0,0,0,0.45),0_20px_35px_rgba(0,0,0,0.35)] active:translate-y-1.5 transition-transform flex flex-col items-center justify-center border-4 ${
+              onPointerDown={(e) => {
+                e.preventDefault();
+                handleFreeToggle();
+              }}
+              className={`w-44 h-44 rounded-full font-extrabold text-2xl tracking-wide text-white shadow-[0_12px_0_rgba(0,0,0,0.45),0_20px_35px_rgba(0,0,0,0.35)] touch-none select-none flex flex-col items-center justify-center border-4 ${
                 view.freeFormRunning
                   ? "bg-gradient-to-b from-rose-400 to-rose-600 border-rose-300/60"
                   : "bg-gradient-to-b from-emerald-400 to-emerald-600 border-emerald-300/60"
               }`}
             >
               <span>{view.freeFormRunning ? "STOP" : "START"}</span>
-              <span className="text-[11px] font-semibold opacity-85 mt-1">Space / Click</span>
+              <span className="text-[11px] font-semibold opacity-85 mt-1">Space / Touch</span>
             </button>
 
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -492,31 +556,37 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
             <span className="text-[11px] uppercase tracking-wider opacity-75">Turn</span>
             <span className="text-lg font-extrabold mt-0.5 truncate max-w-full">{activePlayerName}</span>
           </div>
-        ) : view.isMyClockRunning ? (
+        ) : effectiveRunning ? (
           <button
             type="button"
-            disabled={submitting}
-            onClick={() => void handleStopClock()}
-            className="w-44 h-44 rounded-full font-extrabold text-2xl tracking-wide text-white bg-gradient-to-b from-rose-400 to-rose-600 border-4 border-rose-300/60 shadow-[0_12px_0_rgba(0,0,0,0.45),0_20px_35px_rgba(244,63,94,0.35)] active:translate-y-1.5 transition-transform flex flex-col items-center justify-center"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              handleStopClock();
+            }}
+            className="w-44 h-44 rounded-full font-extrabold text-2xl tracking-wide text-white bg-gradient-to-b from-rose-400 to-rose-600 border-4 border-rose-300/60 shadow-[0_12px_0_rgba(0,0,0,0.45),0_20px_35px_rgba(244,63,94,0.35)] touch-none select-none flex flex-col items-center justify-center"
           >
             <span>STOP</span>
-            <span className="text-[11px] font-semibold opacity-85 mt-1">Space / Click</span>
+            <span className="text-[11px] font-semibold opacity-85 mt-1">Space / Touch</span>
           </button>
-        ) : view.myAttempt ? (
+        ) : view.myAttempt || optimisticStoppedSec !== null ? (
           <div className="w-44 h-44 rounded-full bg-slate-700 border-4 border-slate-500/50 text-white font-bold text-sm px-4 text-center flex flex-col items-center justify-center shadow-lg">
             <span className="text-[11px] uppercase tracking-wider opacity-75">Locked</span>
-            <span className="font-mono text-xl font-black mt-1">{view.myAttempt.elapsedSec.toFixed(2)}s</span>
+            <span className="font-mono text-xl font-black mt-1">
+              {(view.myAttempt?.elapsedSec ?? optimisticStoppedSec ?? 0).toFixed(2)}s
+            </span>
             <span className="text-[11px] opacity-75 mt-1">Waiting for others…</span>
           </div>
         ) : (
           <button
             type="button"
-            disabled={submitting}
-            onClick={() => void handleStartClock()}
-            className="w-44 h-44 rounded-full font-extrabold text-2xl tracking-wide text-white bg-gradient-to-b from-emerald-400 to-emerald-600 border-4 border-emerald-300/60 shadow-[0_12px_0_rgba(0,0,0,0.45),0_20px_35px_rgba(16,185,129,0.35)] active:translate-y-1.5 transition-transform flex flex-col items-center justify-center"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              handleStartClock();
+            }}
+            className="w-44 h-44 rounded-full font-extrabold text-2xl tracking-wide text-white bg-gradient-to-b from-emerald-400 to-emerald-600 border-4 border-emerald-300/60 shadow-[0_12px_0_rgba(0,0,0,0.45),0_20px_35px_rgba(16,185,129,0.35)] touch-none select-none flex flex-col items-center justify-center"
           >
             <span>START</span>
-            <span className="text-[11px] font-semibold opacity-85 mt-1">Space / Click</span>
+            <span className="text-[11px] font-semibold opacity-85 mt-1">Space / Touch</span>
           </button>
         )}
 
