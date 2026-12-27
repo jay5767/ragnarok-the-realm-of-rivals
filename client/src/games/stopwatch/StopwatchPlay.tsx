@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff, HelpCircle, LogOut, RotateCcw, Send, Square } from "lucide-react";
 import { PLANNED_GAME_CATALOG } from "@ctp/shared";
 import type { GamePlayProps } from "../../registry/GameRegistry";
@@ -81,6 +82,7 @@ function formatDeltaBadge(deltaSec: number): { value: string; tag: string; tone:
 }
 
 export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
+  const navigate = useNavigate();
   const { leaveRoom } = useSocket();
   const { soundOn, sfxVolume } = useSound();
   const view = room.gameView as StopwatchView | undefined;
@@ -335,7 +337,7 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
 
   const isBlindTick =
     (view.phase === "FREE_FORM" && view.freeFormHidden && view.freeFormRunning) ||
-    (view.mode === "guess_the_time" && view.phase === "ATTEMPT" && effectiveRunning);
+    (view.phase === "ATTEMPT" && effectiveRunning);
 
   const yourTimeValue =
     view.phase === "FREE_FORM"
@@ -389,7 +391,10 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
           </button>
           <button
             type="button"
-            onClick={() => void leaveRoom()}
+            onClick={() => {
+              void leaveRoom();
+              navigate("/");
+            }}
             className="ctp-btn-secondary !py-1.5 !px-3 text-xs inline-flex items-center gap-1.5 text-rose-500"
           >
             <LogOut className="w-3.5 h-3.5" />

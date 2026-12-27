@@ -60,18 +60,27 @@ export function JoinRoomPage() {
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const checkedCodeRef = useRef<string | null>(null);
+  const wasInRoomRef = useRef(false);
 
   // Fetch room availability once per routeCode (retrying on transient server/network errors)
   useEffect(() => {
     if (!normalizedRouteCode) {
+      wasInRoomRef.current = false;
       setChecking(false);
       setCheckError(false);
       return;
     }
 
     if (room && room.code === normalizedRouteCode) {
+      wasInRoomRef.current = true;
       setChecking(false);
       setCheckError(false);
+      return;
+    }
+
+    if (wasInRoomRef.current && !room) {
+      wasInRoomRef.current = false;
+      navigate("/", { replace: true });
       return;
     }
 
