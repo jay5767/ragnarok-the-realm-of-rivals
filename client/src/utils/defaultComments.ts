@@ -1,4 +1,5 @@
 import type { AllowedReaction } from "@ctp/shared";
+import type { SoundKind } from "../context/SoundContext";
 
 export type CommentEffectKind =
   | "radar"
@@ -23,7 +24,7 @@ export interface DefaultCommentTheme {
   iconColorClass: string;
   stageCardClasses: string;
   chatBadgeClasses: string;
-  sound: "tap" | "success" | "tick" | "notify" | "error";
+  sound: SoundKind;
 }
 
 export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme> = {
@@ -53,7 +54,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-emerald-500 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-[var(--bg)] shadow-lg shadow-emerald-500/25 text-emerald-600 dark:text-emerald-300",
     chatBadgeClasses:
       "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-    sound: "success",
+    sound: "emote_agree",
   },
   Same: {
     label: "Same",
@@ -67,7 +68,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-violet-500 bg-gradient-to-r from-violet-500/20 via-fuchsia-500/15 to-[var(--bg)] shadow-lg shadow-violet-500/25 text-violet-600 dark:text-violet-300",
     chatBadgeClasses:
       "border-violet-500/40 bg-violet-500/15 text-violet-700 dark:text-violet-300",
-    sound: "tick",
+    sound: "emote_same",
   },
   "Not me": {
     label: "Not me",
@@ -81,7 +82,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-sky-500 bg-gradient-to-r from-sky-500/20 via-cyan-500/15 to-[var(--bg)] shadow-lg shadow-sky-500/25 text-sky-600 dark:text-sky-300",
     chatBadgeClasses:
       "border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300",
-    sound: "notify",
+    sound: "emote_not_me",
   },
   Nice: {
     label: "Nice",
@@ -109,7 +110,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-indigo-500 bg-gradient-to-r from-indigo-500/25 via-fuchsia-500/20 to-amber-500/15 shadow-lg shadow-indigo-500/30 text-indigo-600 dark:text-indigo-200",
     chatBadgeClasses:
       "border-indigo-500/45 bg-gradient-to-r from-indigo-500/20 to-rose-500/20 text-indigo-700 dark:text-indigo-200",
-    sound: "success",
+    sound: "emote_gg",
   },
   LUL: {
     label: "LUL",
@@ -123,7 +124,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-yellow-400 bg-gradient-to-r from-yellow-500/25 via-amber-500/20 to-pink-500/15 shadow-lg shadow-yellow-500/30 text-yellow-700 dark:text-yellow-200",
     chatBadgeClasses:
       "border-yellow-500/45 bg-yellow-500/15 text-yellow-700 dark:text-yellow-200",
-    sound: "tick",
+    sound: "emote_lol",
   },
   Loser: {
     label: "Loser",
@@ -137,7 +138,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-red-500 bg-gradient-to-r from-red-600/25 via-rose-500/20 to-[var(--bg)] shadow-lg shadow-red-500/30 text-red-600 dark:text-red-300",
     chatBadgeClasses:
       "border-red-500/45 bg-red-500/15 text-red-700 dark:text-red-300",
-    sound: "error",
+    sound: "emote_looser",
   },
   Clutch: {
     label: "Clutch",
@@ -151,7 +152,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-orange-500 bg-gradient-to-r from-orange-500/25 via-amber-500/20 to-rose-500/15 shadow-lg shadow-orange-500/30 text-orange-600 dark:text-orange-200",
     chatBadgeClasses:
       "border-orange-500/45 bg-orange-500/15 text-orange-700 dark:text-orange-200",
-    sound: "success",
+    sound: "emote_clutch",
   },
   RIP: {
     label: "RIP",
@@ -165,7 +166,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-purple-500 bg-gradient-to-r from-slate-600/25 via-purple-600/20 to-[var(--bg)] shadow-lg shadow-purple-500/25 text-slate-800 dark:text-purple-200",
     chatBadgeClasses:
       "border-purple-500/40 bg-purple-500/15 text-slate-800 dark:text-purple-200",
-    sound: "notify",
+    sound: "emote_rip",
   },
   Cap: {
     label: "Cap",
@@ -179,7 +180,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-rose-500 bg-gradient-to-r from-rose-500/25 via-sky-500/15 to-[var(--bg)] shadow-lg shadow-rose-500/25 text-rose-600 dark:text-rose-200",
     chatBadgeClasses:
       "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-200",
-    sound: "notify",
+    sound: "emote_cap",
   },
   GOAT: {
     label: "GOAT",
@@ -193,7 +194,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-amber-400 bg-gradient-to-r from-amber-500/30 via-yellow-500/20 to-emerald-500/15 shadow-lg shadow-amber-500/30 text-amber-700 dark:text-amber-200",
     chatBadgeClasses:
       "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-200",
-    sound: "success",
+    sound: "emote_goat",
   },
   Cooked: {
     label: "Cooked",
@@ -207,7 +208,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-orange-600 bg-gradient-to-r from-orange-600/25 via-red-500/20 to-[var(--bg)] shadow-lg shadow-orange-600/30 text-orange-700 dark:text-orange-200",
     chatBadgeClasses:
       "border-orange-600/45 bg-orange-500/15 text-orange-700 dark:text-orange-200",
-    sound: "error",
+    sound: "emote_cooked",
   },
   W: {
     label: "W",
@@ -221,7 +222,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-emerald-500 bg-gradient-to-r from-emerald-500/25 via-lime-500/20 to-amber-500/15 shadow-lg shadow-emerald-500/30 text-emerald-700 dark:text-emerald-200",
     chatBadgeClasses:
       "border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-200",
-    sound: "success",
+    sound: "emote_w",
   },
   L: {
     label: "L",
@@ -235,7 +236,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-rose-600 bg-gradient-to-r from-rose-600/25 via-red-500/20 to-[var(--bg)] shadow-lg shadow-rose-600/30 text-rose-700 dark:text-rose-200",
     chatBadgeClasses:
       "border-rose-600/45 bg-rose-600/15 text-rose-700 dark:text-rose-200",
-    sound: "error",
+    sound: "emote_l",
   },
   hahahha: {
     label: "hahahha",
@@ -249,7 +250,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-amber-500 bg-[var(--surface)] shadow-md text-amber-700 dark:text-amber-200",
     chatBadgeClasses:
       "border-amber-500/45 bg-amber-500/15 text-amber-700 dark:text-amber-200",
-    sound: "success",
+    sound: "emote_hahahha",
   },
   looserr: {
     label: "looserr",
@@ -263,7 +264,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-rose-500 bg-[var(--surface)] shadow-md text-rose-700 dark:text-rose-200",
     chatBadgeClasses:
       "border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-200",
-    sound: "error",
+    sound: "emote_looser",
   },
   "cmon bruh": {
     label: "cmon bruh",
@@ -277,7 +278,7 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-violet-500 bg-[var(--surface)] shadow-md text-violet-700 dark:text-violet-200",
     chatBadgeClasses:
       "border-violet-500/45 bg-violet-500/15 text-violet-700 dark:text-violet-200",
-    sound: "notify",
+    sound: "emote_cmon_bruh",
   },
   stupid: {
     label: "stupid",

@@ -11,9 +11,32 @@ import {
   isHapticsEnabled,
   setHapticsEnabled,
   triggerHaptic,
+  type HapticKind,
 } from "../utils/haptics";
 
-type SoundKind = "tap" | "success" | "error" | "tick" | "notify" | "dice" | "piece";
+export type SoundKind =
+  | "tap"
+  | "success"
+  | "error"
+  | "tick"
+  | "notify"
+  | "dice"
+  | "piece"
+  | "emote_not_me"
+  | "emote_same"
+  | "emote_agree"
+  | "emote_hahahha"
+  | "emote_gg"
+  | "emote_lol"
+  | "emote_looser"
+  | "emote_clutch"
+  | "emote_rip"
+  | "emote_cap"
+  | "emote_goat"
+  | "emote_cooked"
+  | "emote_w"
+  | "emote_l"
+  | "emote_cmon_bruh";
 
 interface SoundContextValue {
   soundOn: boolean;
@@ -34,6 +57,21 @@ const SAMPLE_URLS: Partial<Record<SoundKind, string>> = {
   dice: "/sounds/dice-roll.mp3",
   piece: "/sounds/piece-step.mp3",
   notify: "/sounds/notification.mp3",
+  emote_not_me: "/sounds/emotes/not-me.mp3",
+  emote_same: "/sounds/emotes/same.mp3",
+  emote_agree: "/sounds/emotes/agree.mp3",
+  emote_hahahha: "/sounds/emotes/hahahha.mp3",
+  emote_gg: "/sounds/emotes/gg.mp3",
+  emote_lol: "/sounds/emotes/lol.mp3",
+  emote_looser: "/sounds/emotes/looser.mp3",
+  emote_clutch: "/sounds/emotes/clutch.mp3",
+  emote_rip: "/sounds/emotes/rip.mp3",
+  emote_cap: "/sounds/emotes/cap.mp3",
+  emote_goat: "/sounds/emotes/goat.mp3",
+  emote_cooked: "/sounds/emotes/cooked.mp3",
+  emote_w: "/sounds/emotes/w.mp3",
+  emote_l: "/sounds/emotes/l.mp3",
+  emote_cmon_bruh: "/sounds/emotes/cmon-bruh.mp3",
 };
 
 export function SoundProvider({ children }: { children: ReactNode }) {
@@ -56,6 +94,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const bufferCacheRef = useRef<Map<SoundKind, AudioBuffer>>(new Map());
   const loadingRef = useRef<Set<SoundKind>>(new Set());
+  const activeEmoteStopRef = useRef<(() => void) | null>(null);
 
   const ensureContext = useCallback((): AudioContext | null => {
     if (typeof window === "undefined") return null;
@@ -126,16 +165,22 @@ export function SoundProvider({ children }: { children: ReactNode }) {
 
   const playSound = useCallback(
     (kind: SoundKind) => {
+      const isEmote = kind.startsWith("emote_");
       if (hapticsOn) {
-        triggerHaptic(kind);
+        triggerHaptic(isEmote ? "tap" : (kind as HapticKind));
       }
       if (!soundOn || typeof window === "undefined") return;
       try {
         const ctx = ensureContext();
 
-        if (kind === "dice" || kind === "piece" || kind === "notify") {
+        const url = SAMPLE_URLS[kind];
+        if (url) {
+          if (isEmote) {
+            activeEmoteStopRef.current?.();
+            activeEmoteStopRef.current = null;
+          }
           const cached = bufferCacheRef.current.get(kind);
-          const baseVol = kind === "dice" ? 0.78 : kind === "piece" ? 0.72 : 0.65;
+          const baseVol = isEmote ? 0.22 : kind === "dice" ? 0.78 : kind === "piece" ? 0.72 : 0.65;
           const finalVol = Math.max(0, Math.min(1, baseVol * sfxVolume));
           if (ctx && cached) {
             const source = ctx.createBufferSource();
@@ -145,16 +190,28 @@ export function SoundProvider({ children }: { children: ReactNode }) {
             source.connect(gain);
             gain.connect(ctx.destination);
             source.start(0);
+            if (isEmote) {
+              activeEmoteStopRef.current = () => {
+                try {
+                  source.stop();
+                } catch {
+                  // ignore
+                }
+              };
+            }
             return;
           }
-          const url = SAMPLE_URLS[kind];
-          if (url) {
-            preloadSample(kind);
-            const audio = new Audio(url);
-            audio.volume = finalVol;
-            void audio.play().catch(() => {});
-            return;
+          preloadSample(kind);
+          const audio = new Audio(url);
+          audio.volume = finalVol;
+          if (isEmote) {
+            activeEmoteStopRef.current = () => {
+              audio.pause();
+              audio.currentTime = 0;
+            };
           }
+          void audio.play().catch(() => {});
+          return;
         }
 
         if (!ctx) return;
