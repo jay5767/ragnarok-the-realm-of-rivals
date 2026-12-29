@@ -23,6 +23,7 @@ import { PlayerChip } from "../components/PlayerChip";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { Scoreboard } from "../components/Scoreboard";
 import { HowToPlayModal } from "../components/HowToPlayModal";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { HelixLoader } from "../components/HelixLoader";
 import { SchemaSettingsPanel } from "../components/SettingsPanel";
 import { ReactionBar } from "../components/ReactionBar";
@@ -196,18 +197,20 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
             compact
           />
         </div>
-        <Suspense
-          fallback={
-            <div className="ctp-container py-12">
-              <div className="ctp-card py-8 flex flex-col items-center gap-3 text-center text-sm text-[var(--muted)]">
-                <HelixLoader />
-                <span>Loading {currentGame.name}...</span>
+        <ErrorBoundary key={`${room.code}-${currentGame.id}-play`} fallbackTitle={`${currentGame.name} encountered a display error`}>
+          <Suspense
+            fallback={
+              <div className="ctp-container py-12">
+                <div className="ctp-card py-8 flex flex-col items-center gap-3 text-center text-sm text-[var(--muted)]">
+                  <HelixLoader />
+                  <span>Loading {currentGame.name}...</span>
+                </div>
               </div>
-            </div>
-          }
-        >
-          <PlayScreen room={room} sendAction={sendGameAction} />
-        </Suspense>
+            }
+          >
+            <PlayScreen room={room} sendAction={sendGameAction} />
+          </Suspense>
+        </ErrorBoundary>
         <LiveGameChat room={room} />
       </div>
     );
@@ -243,16 +246,18 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
         </div>
 
         {ResultsScreen ? (
-          <Suspense
-            fallback={
-              <div className="ctp-card py-6 flex flex-col items-center gap-3 text-sm text-[var(--muted)]">
-                <HelixLoader />
-                <span>Loading results...</span>
-              </div>
-            }
-          >
-            <ResultsScreen room={room} result={room.lastResult} />
-          </Suspense>
+          <ErrorBoundary key={`${room.code}-${currentGame.id}-results`} fallbackTitle="Results view encountered an error">
+            <Suspense
+              fallback={
+                <div className="ctp-card py-6 flex flex-col items-center gap-3 text-sm text-[var(--muted)]">
+                  <HelixLoader />
+                  <span>Loading results...</span>
+                </div>
+              }
+            >
+              <ResultsScreen room={room} result={room.lastResult} />
+            </Suspense>
+          </ErrorBoundary>
         ) : (
           <ResultsPodium result={room.lastResult} selfId={room.selfId} players={room.players} />
         )}

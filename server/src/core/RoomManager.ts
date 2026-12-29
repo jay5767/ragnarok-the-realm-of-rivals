@@ -98,10 +98,15 @@ export class RoomManager {
 
   buildSnapshot(room: RoomRecord, playerId: string): RoomSnapshot {
     const mod = this.registry.get(room.selectedGameId);
-    const gameView =
-      room.status === "PLAYING" && mod && room.gameState !== null
-        ? mod.viewFor(room.gameState, playerId)
-        : null;
+    let gameView: unknown = null;
+    if (room.status === "PLAYING" && mod && room.gameState !== null) {
+      try {
+        gameView = mod.viewFor(room.gameState, playerId);
+      } catch (err) {
+        console.error(`[RoomManager] viewFor failed for ${room.selectedGameId} in room ${room.code}:`, err);
+        gameView = null;
+      }
+    }
 
     return {
       code: room.code,
@@ -545,7 +550,12 @@ export class RoomManager {
       .filter((p) => !p.spectator)
       .map((p) => this.toPublicPlayer(p));
 
-    room.gameState = mod.initGame(participants, room.settings, now);
+    try {
+      room.gameState = mod.initGame(participants, room.settings, now);
+    } catch (err) {
+      console.error(`[RoomManager] initGame failed for ${room.selectedGameId} in room ${room.code}:`, err);
+      return { ok: false, error: "Could not start this game. Check settings and try again." };
+    }
     room.status = "PLAYING";
     room.lastResult = null;
     room.lastActivityAt = now;
@@ -569,7 +579,16 @@ export class RoomManager {
     const mod = this.registry.get(room.selectedGameId);
     if (!mod) return { ok: false, error: "Game module unavailable." };
 
-    const res = mod.handleEvent(room.gameState, binding.playerId, type, payload, now);
+    let res: ReturnType<typeof mod.handleEvent>;
+    try {
+      res = mod.handleEvent(room.gameState, binding.playerId, type, payload, now);
+    } catch (err) {
+      console.error(
+        `[RoomManager] handleEvent(${type}) failed for ${room.selectedGameId} in room ${room.code}:`,
+        err
+      );
+      return { ok: false, error: "Action failed to process. Please try again." };
+    }
     if (res.error) {
       return { ok: false, error: res.error };
     }
@@ -577,7 +596,11 @@ export class RoomManager {
     room.lastActivityAt = now;
 
     if (res.finished) {
-      this.applyFinishedGame(room, res.finished);
+      try {
+        this.applyFinishedGame(room, res.finished);
+      } catch (err) {
+        console.error(`[RoomManager] applyFinishedGame failed in room ${room.code}:`, err);
+      }
     }
 
     return { ok: true, room, changed: res.changed };
@@ -708,15 +731,22 @@ export class RoomManager {
       ) {
         const mod = this.registry.get(room.selectedGameId);
         if (mod?.onTick) {
-          const res = mod.onTick(room.gameState, now);
-          if (res.changed) {
-            room.gameState = res.state;
-            room.lastActivityAt = now;
-            dirty = true;
-          }
-          if (res.finished) {
-            this.applyFinishedGame(room, res.finished);
-            dirty = true;
+          try {
+            const res = mod.onTick(room.gameState, now);
+            if (res.changed) {
+              room.gameState = res.state;
+              room.lastActivityAt = now;
+              dirty = true;
+            }
+            if (res.finished) {
+              this.applyFinishedGame(room, res.finished);
+              dirty = true;
+            }
+          } catch (err) {
+            console.error(
+              `[RoomManager] onTick failed for ${room.selectedGameId} in room ${room.code}:`,
+              err
+            );
           }
         }
       }
@@ -754,14 +784,21 @@ export class RoomManager {
         continue;
       }
 
-      const res = mod.onTick(room.gameState, now);
-      if (res.changed || res.finished) {
-        room.gameState = res.state;
-        room.lastActivityAt = now;
-        if (res.finished) {
-          this.applyFinishedGame(room, res.finished);
+      try {
+        const res = mod.onTick(room.gameState, now);
+        if (res.changed || res.finished) {
+          room.gameState = res.state;
+          room.lastActivityAt = now;
+          if (res.finished) {
+            this.applyFinishedGame(room, res.finished);
+          }
+          updatedRooms.push(room);
         }
-        updatedRooms.push(room);
+      } catch (err) {
+        console.error(
+          `[RoomManager] tickGame(${gameId}) failed in room ${room.code}:`,
+          err
+        );
       }
     }
 

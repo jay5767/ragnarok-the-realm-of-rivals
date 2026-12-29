@@ -1543,19 +1543,27 @@ export function createAppServer() {
   });
 
   const tickTimer = setInterval(() => {
-    const { updatedRooms } = roomManager.tick(Date.now());
-    for (const room of updatedRooms) {
-      broadcastRoom(room);
+    try {
+      const { updatedRooms } = roomManager.tick(Date.now());
+      for (const room of updatedRooms) {
+        broadcastRoom(room);
+      }
+    } catch (err) {
+      console.error("[Server] tickTimer error:", err);
     }
   }, 250);
 
   const footballTickTimer = setInterval(() => {
-    const now = Date.now();
-    for (const room of roomManager.tickGame("football", now)) {
-      broadcastRoom(room);
-    }
-    for (const room of roomManager.tickGame("carrom", now)) {
-      broadcastRoom(room);
+    try {
+      const now = Date.now();
+      for (const room of roomManager.tickGame("football", now)) {
+        broadcastRoom(room);
+      }
+      for (const room of roomManager.tickGame("carrom", now)) {
+        broadcastRoom(room);
+      }
+    } catch (err) {
+      console.error("[Server] fastTickTimer error:", err);
     }
   }, 40);
 
@@ -1582,6 +1590,13 @@ const isEntrypoint =
   (process.argv[1].endsWith("index.ts") || process.argv[1].endsWith("index.js"));
 
 if (isEntrypoint) {
+  process.on("uncaughtException", (err) => {
+    console.error("[Server] Uncaught exception (recovered):", err);
+  });
+  process.on("unhandledRejection", (reason) => {
+    console.error("[Server] Unhandled promise rejection (recovered):", reason);
+  });
+
   const port = Number(process.env.PORT || 3001);
   const host = process.env.HOST || "0.0.0.0";
   const { httpServer } = createAppServer();

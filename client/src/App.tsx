@@ -13,6 +13,7 @@ import { LeftSidebar } from "./components/LeftSidebar";
 import { Footer } from "./components/Footer";
 import { FloatingVoiceBar } from "./components/FloatingVoiceBar";
 import { VoiceSettingsModal } from "./components/VoiceSettingsModal";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { HelixLoader } from "./components/HelixLoader";
 import { ReactionStageOverlay } from "./components/ReactionStageOverlay";
 import { RoomInviteBanner } from "./components/RoomInviteBanner";
@@ -103,44 +104,46 @@ function AppShell() {
           />
         )}
         <main className="flex-1 min-w-0">
-          <Suspense
-            fallback={
-              <div className="ctp-container py-16 flex justify-center">
-                <div className="ctp-card px-6 py-5 flex flex-col items-center gap-3 text-sm text-[var(--muted)]">
-                  <HelixLoader />
-                  <span>Loading…</span>
+          <ErrorBoundary fallbackTitle="Page encountered an error">
+            <Suspense
+              fallback={
+                <div className="ctp-container py-16 flex justify-center">
+                  <div className="ctp-card px-6 py-5 flex flex-col items-center gap-3 text-sm text-[var(--muted)]">
+                    <HelixLoader />
+                    <span>Loading…</span>
+                  </div>
                 </div>
-              </div>
-            }
-          >
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/create" element={<CreateRoomPage />} />
-              <Route path="/join" element={<JoinRoomPage />} />
-              <Route path="/r/:code" element={<JoinRoomPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/friends" element={<FriendsPage />} />
-              <Route path="/global-chat" element={<GlobalChatPage />} />
-              <Route path="/global-chat/:channelId" element={<GlobalChatPage />} />
-              <Route path="/messages" element={<MessagesPage />} />
-              <Route path="/messages/:conversationId" element={<MessagesPage />} />
-              <Route path="/notifications" element={<NotificationsPage />} />
-              <Route path="/servers" element={<ServersPage />} />
-              <Route path="/voice" element={<VoiceChannelsPage />} />
-              <Route path="/leaderboard" element={<LeaderboardPage />} />
-              <Route path="/achievements" element={<AchievementsPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/groups" element={<Navigate to="/friends?tab=groups" replace />} />
-              <Route path="/groups/:groupId" element={<GroupDetailPage />} />
-              <Route path="/games/:gameId" element={<GameDetailPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/profile/:userId" element={<PublicProfilePage />} />
-              <Route path="/privacy" element={<PrivacyPage />} />
-              <Route path="/terms" element={<TermsPage />} />
-              <Route path="/:adminSlug" element={<AdminGate />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
+              }
+            >
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/create" element={<CreateRoomPage />} />
+                <Route path="/join" element={<JoinRoomPage />} />
+                <Route path="/r/:code" element={<JoinRoomPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/friends" element={<FriendsPage />} />
+                <Route path="/global-chat" element={<GlobalChatPage />} />
+                <Route path="/global-chat/:channelId" element={<GlobalChatPage />} />
+                <Route path="/messages" element={<MessagesPage />} />
+                <Route path="/messages/:conversationId" element={<MessagesPage />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/servers" element={<ServersPage />} />
+                <Route path="/voice" element={<VoiceChannelsPage />} />
+                <Route path="/leaderboard" element={<LeaderboardPage />} />
+                <Route path="/achievements" element={<AchievementsPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/groups" element={<Navigate to="/friends?tab=groups" replace />} />
+                <Route path="/groups/:groupId" element={<GroupDetailPage />} />
+                <Route path="/games/:gameId" element={<GameDetailPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/profile/:userId" element={<PublicProfilePage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/terms" element={<TermsPage />} />
+                <Route path="/:adminSlug" element={<AdminGate />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
       <Footer />
