@@ -28,10 +28,12 @@ export function DefaultCommentIcon({
 }) {
   switch (label) {
     case "Sus":
+    case "Aayein":
       return <Eye className={className} />;
     case "Agree":
       return <Check className={className} />;
     case "Same":
+    case "Vine Boom":
       return <Zap className={className} />;
     case "Not me":
       return <ShieldCheck className={className} />;
@@ -47,16 +49,20 @@ export function DefaultCommentIcon({
     case "cmon bruh":
       return <ShieldAlert className={className} />;
     case "Clutch":
+    case "FAAAH":
       return <Flame className={className} />;
     case "RIP":
+    case "Fart":
       return <Ghost className={className} />;
     case "Cap":
       return <ShieldAlert className={className} />;
     case "GOAT":
+    case "Alag Level":
       return <Crown className={className} />;
     case "Cooked":
       return <Flame className={className} />;
     case "W":
+    case "Rizz":
       return <Trophy className={className} />;
     case "L":
       return <TrendingDown className={className} />;

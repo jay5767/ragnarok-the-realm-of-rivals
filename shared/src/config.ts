@@ -53,5 +53,12 @@ export const ALLOWED_REACTIONS = [
   "looserr",
   "cmon bruh",
   "stupid",
+  "FAAAH",
+  "Vine Boom",
+  "Fart",
+  "Anime Wow",
+  "Aayein",
+  "Alag Level",
+  "Rizz",
 ] as const;
 export type AllowedReaction = (typeof ALLOWED_REACTIONS)[number];

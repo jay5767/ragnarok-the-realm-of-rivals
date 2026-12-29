@@ -37,7 +37,14 @@ export type SoundKind =
   | "emote_w"
   | "emote_l"
   | "emote_cmon_bruh"
-  | "emote_stupid";
+  | "emote_stupid"
+  | "emote_faaah"
+  | "emote_vine_boom"
+  | "emote_fart"
+  | "emote_anime_wow"
+  | "emote_aayein"
+  | "emote_alag_level"
+  | "emote_rizz";
 
 interface SoundContextValue {
   soundOn: boolean;
@@ -74,6 +81,13 @@ const SAMPLE_URLS: Partial<Record<SoundKind, string>> = {
   emote_l: "/sounds/emotes/l.mp3",
   emote_cmon_bruh: "/sounds/emotes/cmon-bruh.mp3",
   emote_stupid: "/sounds/emotes/stupid.mp3",
+  emote_faaah: "/sounds/emotes/faaah.mp3",
+  emote_vine_boom: "/sounds/emotes/vine-boom.mp3",
+  emote_fart: "/sounds/emotes/fart.mp3",
+  emote_anime_wow: "/sounds/emotes/anime-wow.mp3",
+  emote_aayein: "/sounds/emotes/aayein.mp3",
+  emote_alag_level: "/sounds/emotes/alag-level.mp3",
+  emote_rizz: "/sounds/emotes/rizz.mp3",
 };
 
 export function SoundProvider({ children }: { children: ReactNode }) {

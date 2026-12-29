@@ -294,6 +294,104 @@ export const DEFAULT_COMMENT_THEMES: Record<AllowedReaction, DefaultCommentTheme
       "border-red-500/45 bg-red-500/15 text-red-700 dark:text-red-200",
     sound: "emote_stupid",
   },
+  FAAAH: {
+    label: "FAAAH",
+    effectKind: "flameburst",
+    accentHex: "#f97316",
+    secondaryHex: "#fb923c",
+    pillClasses:
+      "border-orange-500/40 hover:border-orange-500 hover:bg-orange-500/15 text-orange-700 dark:text-orange-300",
+    iconColorClass: "text-orange-500",
+    stageCardClasses:
+      "border-orange-500 bg-[var(--surface)] shadow-md text-orange-700 dark:text-orange-200",
+    chatBadgeClasses:
+      "border-orange-500/45 bg-orange-500/15 text-orange-700 dark:text-orange-200",
+    sound: "emote_faaah",
+  },
+  "Vine Boom": {
+    label: "Vine Boom",
+    effectKind: "radar",
+    accentHex: "#eab308",
+    secondaryHex: "#facc15",
+    pillClasses:
+      "border-yellow-500/40 hover:border-yellow-500 hover:bg-yellow-500/15 text-yellow-700 dark:text-yellow-300",
+    iconColorClass: "text-yellow-500",
+    stageCardClasses:
+      "border-yellow-500 bg-[var(--surface)] shadow-md text-yellow-700 dark:text-yellow-200",
+    chatBadgeClasses:
+      "border-yellow-500/45 bg-yellow-500/15 text-yellow-700 dark:text-yellow-200",
+    sound: "emote_vine_boom",
+  },
+  Fart: {
+    label: "Fart",
+    effectKind: "ghostfloat",
+    accentHex: "#84cc16",
+    secondaryHex: "#a3e635",
+    pillClasses:
+      "border-lime-500/40 hover:border-lime-500 hover:bg-lime-500/15 text-lime-700 dark:text-lime-300",
+    iconColorClass: "text-lime-500",
+    stageCardClasses:
+      "border-lime-500 bg-[var(--surface)] shadow-md text-lime-700 dark:text-lime-200",
+    chatBadgeClasses:
+      "border-lime-500/45 bg-lime-500/15 text-lime-700 dark:text-lime-200",
+    sound: "emote_fart",
+  },
+  "Anime Wow": {
+    label: "Anime Wow",
+    effectKind: "starburst",
+    accentHex: "#ec4899",
+    secondaryHex: "#f472b6",
+    pillClasses:
+      "border-pink-500/40 hover:border-pink-500 hover:bg-pink-500/15 text-pink-700 dark:text-pink-300",
+    iconColorClass: "text-pink-500",
+    stageCardClasses:
+      "border-pink-500 bg-[var(--surface)] shadow-md text-pink-700 dark:text-pink-200",
+    chatBadgeClasses:
+      "border-pink-500/45 bg-pink-500/15 text-pink-700 dark:text-pink-200",
+    sound: "emote_anime_wow",
+  },
+  Aayein: {
+    label: "Aayein",
+    effectKind: "capbuzz",
+    accentHex: "#06b6d4",
+    secondaryHex: "#22d3ee",
+    pillClasses:
+      "border-cyan-500/40 hover:border-cyan-500 hover:bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
+    iconColorClass: "text-cyan-500",
+    stageCardClasses:
+      "border-cyan-500 bg-[var(--surface)] shadow-md text-cyan-700 dark:text-cyan-200",
+    chatBadgeClasses:
+      "border-cyan-500/45 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200",
+    sound: "emote_aayein",
+  },
+  "Alag Level": {
+    label: "Alag Level",
+    effectKind: "crownpop",
+    accentHex: "#8b5cf6",
+    secondaryHex: "#a78bfa",
+    pillClasses:
+      "border-violet-500/40 hover:border-violet-500 hover:bg-violet-500/15 text-violet-700 dark:text-violet-300",
+    iconColorClass: "text-violet-500",
+    stageCardClasses:
+      "border-violet-500 bg-[var(--surface)] shadow-md text-violet-700 dark:text-violet-200",
+    chatBadgeClasses:
+      "border-violet-500/45 bg-violet-500/15 text-violet-700 dark:text-violet-200",
+    sound: "emote_alag_level",
+  },
+  Rizz: {
+    label: "Rizz",
+    effectKind: "trophy",
+    accentHex: "#a855f7",
+    secondaryHex: "#e879f9",
+    pillClasses:
+      "border-purple-500/40 hover:border-purple-500 hover:bg-purple-500/15 text-purple-700 dark:text-purple-300",
+    iconColorClass: "text-purple-500",
+    stageCardClasses:
+      "border-purple-500 bg-[var(--surface)] shadow-md text-purple-700 dark:text-purple-200",
+    chatBadgeClasses:
+      "border-purple-500/45 bg-purple-500/15 text-purple-700 dark:text-purple-200",
+    sound: "emote_rizz",
+  },
 };
 
 export function getCommentTheme(label: string): DefaultCommentTheme {
@@ -356,6 +454,22 @@ export function matchDefaultComment(rawText: string): AllowedReaction | null {
       return "cmon bruh";
     case "stupid":
       return "stupid";
+    case "faaah":
+    case "faah":
+      return "FAAAH";
+    case "vine boom":
+      return "Vine Boom";
+    case "fart":
+      return "Fart";
+    case "anime wow":
+    case "wow":
+      return "Anime Wow";
+    case "aayein":
+      return "Aayein";
+    case "alag level":
+      return "Alag Level";
+    case "rizz":
+      return "Rizz";
     default:
       return null;
   }
