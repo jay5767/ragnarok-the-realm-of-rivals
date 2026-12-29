@@ -151,18 +151,38 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     [ensureContext]
   );
 
+  const preloadAllSamples = useCallback(() => {
+    for (const kind of Object.keys(SAMPLE_URLS) as SoundKind[]) {
+      preloadSample(kind);
+    }
+  }, [preloadSample]);
+
   useEffect(() => {
     if (!soundOn || typeof window === "undefined") return;
     preloadSample("dice");
     preloadSample("piece");
-  }, [soundOn, preloadSample]);
+    preloadSample("notify");
+    const timer = window.setTimeout(() => {
+      preloadAllSamples();
+    }, 600);
+    const onFirstGesture = () => {
+      ensureContext();
+      preloadAllSamples();
+    };
+    window.addEventListener("pointerdown", onFirstGesture, { once: true, passive: true });
+    window.addEventListener("keydown", onFirstGesture, { once: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", onFirstGesture);
+      window.removeEventListener("keydown", onFirstGesture);
+    };
+  }, [soundOn, ensureContext, preloadSample, preloadAllSamples]);
 
   const unlockAudio = useCallback(() => {
     if (!soundOn) return;
     ensureContext();
-    preloadSample("dice");
-    preloadSample("piece");
-  }, [soundOn, ensureContext, preloadSample]);
+    preloadAllSamples();
+  }, [soundOn, ensureContext, preloadAllSamples]);
 
   const toggleSound = useCallback(() => {
     setSoundOn((prev) => {
