@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Compass, Heart, MapPin, Mountain, Navigation, Sparkles, Timer, Trophy } from "lucide-react";
 import type { GamePlayProps } from "../../registry/GameRegistry";
 import { WorldGeoMap, type GeoPinMarker } from "../geo/WorldGeoMap";
+import { LiveStreetCamera } from "./LiveStreetCamera";
 import { useSound } from "../../context/SoundContext";
 import { Confetti } from "../../components/Confetti";
 
@@ -19,6 +20,7 @@ interface AtlasDropView {
   usedHint: boolean;
   scores: Record<string, number>;
   hp: Record<string, number>;
+  cameraCoords: { lat: number; lng: number };
   telemetry: {
     biome: string;
     elevationM: number;
@@ -174,6 +176,13 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           )}
         </div>
       </div>
+
+      {/* Live 360 / Ground Recon Camera */}
+      <LiveStreetCamera
+        lat={view.cameraCoords.lat}
+        lng={view.cameraCoords.lng}
+        round={view.round}
+      />
 
       {/* Telemetry & Clues Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

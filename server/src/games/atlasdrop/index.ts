@@ -448,6 +448,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       usedHint,
       scores: state.scores,
       hp: state.hp,
+      cameraCoords: { lat: t.lat, lng: t.lng },
       telemetry: {
         biome: t.biome,
         elevationM: t.elevationM,
