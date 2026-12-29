@@ -12,16 +12,33 @@ interface ReconPhoto {
   url: string;
 }
 
-const GOOGLE_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() || "";
+const BAKED_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() || "";
 
 export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreetCameraProps) {
+  const [mapsKey, setMapsKey] = useState(BAKED_MAPS_KEY);
   const [photos, setPhotos] = useState<ReconPhoto[]>([]);
   const [photoIdx, setPhotoIdx] = useState(0);
-  const [loading, setLoading] = useState(!GOOGLE_MAPS_KEY);
+  const [loading, setLoading] = useState(!BAKED_MAPS_KEY);
   const [zoom, setZoom] = useState(1.12);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [reloadNonce, setReloadNonce] = useState(0);
   const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+
+  useEffect(() => {
+    if (BAKED_MAPS_KEY) return;
+    let cancelled = false;
+    fetch("/api/public-config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg: { googleMapsKey?: string } | null) => {
+        if (!cancelled && cfg?.googleMapsKey) {
+          setMapsKey(cfg.googleMapsKey.trim());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setZoom(1.12);
@@ -30,7 +47,7 @@ export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreet
   }, [lat, lng, round]);
 
   useEffect(() => {
-    if (GOOGLE_MAPS_KEY) return;
+    if (mapsKey) return;
     let cancelled = false;
     setLoading(true);
     const endpoint = `https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${encodeURIComponent(
@@ -58,7 +75,7 @@ export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreet
     return () => {
       cancelled = true;
     };
-  }, [lat, lng, round, reloadNonce]);
+  }, [lat, lng, round, reloadNonce, mapsKey]);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
@@ -86,9 +103,9 @@ export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreet
     setZoom((z) => Math.max(1, Math.min(2.8, Number((z + delta).toFixed(2)))));
   };
 
-  if (GOOGLE_MAPS_KEY) {
+  if (mapsKey) {
     const src = `https://www.google.com/maps/embed/v1/streetview?location=${lat},${lng}&key=${encodeURIComponent(
-      GOOGLE_MAPS_KEY
+      mapsKey
     )}&fov=100&language=en&r=${reloadNonce}`;
     return (
       <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>

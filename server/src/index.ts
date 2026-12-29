@@ -574,6 +574,12 @@ export function createAppServer() {
     res.json(healthPayload());
   });
 
+  app.get("/api/public-config", (_req, res) => {
+    res.json({
+      googleMapsKey: (process.env.GOOGLE_MAPS_KEY || process.env.VITE_GOOGLE_MAPS_KEY || "").trim(),
+    });
+  });
+
   app.get("/api/rooms/public", (_req, res) => {
     res.json(roomManager.listPublicRooms());
   });
