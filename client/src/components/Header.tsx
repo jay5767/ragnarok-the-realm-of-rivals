@@ -109,7 +109,7 @@ export function Header({ onOpenSidebar }: { onOpenSidebar?: () => void }) {
             <input
               type="checkbox"
               checked={theme === "dark"}
-              onChange={toggleTheme}
+              onChange={(e) => toggleTheme(e.currentTarget.closest("label"))}
               aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
             />
             <span className="track">

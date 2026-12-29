@@ -1,0 +1,286 @@
+/* Eclipse UI — Tactile Glass & Metal Design System
+   Activated when <html data-ui-style="eclipse"> is set in Settings. */
+
+/* Circular View Transition reveal support */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html[data-ui-style="eclipse"][data-theme="dark"] {
+  --bg: #0e0e0f;
+  --surface: #17171a;
+  --border: rgba(255, 255, 255, 0.11);
+  --border-hover: rgba(255, 211, 147, 0.42);
+  --text: #f5f5f7;
+  --muted: #9b9ba4;
+
+  --ec-accent: #ffd393;
+  --ec-accent-ink: #161108;
+  --ec-accent-soft: rgba(255, 211, 147, 0.14);
+  --ec-glass: rgba(24, 24, 28, 0.76);
+  --ec-glass-strong: rgba(30, 30, 35, 0.88);
+  --ec-field: rgba(12, 12, 14, 0.75);
+  --ec-rim: rgba(255, 255, 255, 0.1);
+  --ec-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --ec-focus: 0 0 0 3px rgba(255, 211, 147, 0.28);
+}
+
+html[data-ui-style="eclipse"][data-theme="light"] {
+  --bg: #f4f3ef;
+  --surface: #ffffff;
+  --border: rgba(20, 20, 24, 0.11);
+  --border-hover: rgba(120, 72, 9, 0.4);
+  --text: #141416;
+  --muted: #5c5c66;
+
+  --ec-accent: #784809;
+  --ec-accent-ink: #ffffff;
+  --ec-accent-soft: rgba(120, 72, 9, 0.1);
+  --ec-glass: rgba(255, 255, 255, 0.82);
+  --ec-glass-strong: rgba(255, 255, 255, 0.94);
+  --ec-field: rgba(244, 243, 239, 0.85);
+  --ec-rim: rgba(255, 255, 255, 0.9);
+  --ec-shadow: 0 14px 36px rgba(20, 18, 14, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --ec-focus: 0 0 0 3px rgba(120, 72, 9, 0.22);
+}
+
+html[data-ui-style="eclipse"] body {
+  background-color: var(--bg);
+  background-image: radial-gradient(
+    ellipse 80% 50% at 50% -10%,
+    var(--ec-accent-soft),
+    transparent 65%
+  );
+  color: var(--text);
+}
+
+html[data-ui-style="eclipse"] *:focus-visible {
+  outline: none;
+  box-shadow: var(--ec-focus);
+}
+
+/* Header & Sidebar glass masthead */
+html[data-ui-style="eclipse"] header,
+html[data-ui-style="eclipse"] aside {
+  background: var(--ec-glass-strong) !important;
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-color: var(--border) !important;
+}
+
+/* Tactile glass cards & panels */
+html[data-ui-style="eclipse"] .ctp-card,
+html[data-ui-style="eclipse"] .ctp-card-solid,
+html[data-ui-style="eclipse"] .ec-panel,
+html[data-ui-style="eclipse"] .ec-frost,
+html[data-ui-style="eclipse"] main .rounded-2xl.border,
+html[data-ui-style="eclipse"] main .rounded-3xl.border {
+  background: var(--ec-glass) !important;
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border-color: var(--border) !important;
+  box-shadow: var(--ec-shadow);
+  border-radius: 1.35rem;
+}
+
+html[data-ui-style="eclipse"] .ctp-card-interactive:hover {
+  border-color: var(--border-hover) !important;
+  transform: translateY(-1px);
+}
+
+/* Primary & secondary buttons */
+html[data-ui-style="eclipse"] .ctp-btn-primary,
+html[data-ui-style="eclipse"] .ec-btn.ec-primary {
+  background: var(--ec-accent) !important;
+  color: var(--ec-accent-ink) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 6px 20px var(--ec-accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  font-weight: 700;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, box-shadow 150ms ease;
+}
+
+html[data-ui-style="eclipse"] .ctp-btn-primary:hover:not(:disabled),
+html[data-ui-style="eclipse"] .ec-btn.ec-primary:hover:not(:disabled) {
+  opacity: 1;
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+html[data-ui-style="eclipse"] .ctp-btn-primary:active:not(:disabled),
+html[data-ui-style="eclipse"] .ec-btn.ec-primary:active:not(:disabled),
+html[data-ui-style="eclipse"] .ctp-btn-secondary:active:not(:disabled),
+html[data-ui-style="eclipse"] .btn:active:not(:disabled),
+html[data-ui-style="eclipse"] .ec-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html[data-ui-style="eclipse"] .ctp-btn-secondary,
+html[data-ui-style="eclipse"] .btn,
+html[data-ui-style="eclipse"] .ec-btn {
+  background: var(--ec-glass-strong);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 var(--ec-rim);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, background-color 150ms ease;
+}
+
+html[data-ui-style="eclipse"] .ctp-btn-secondary:hover:not(:disabled),
+html[data-ui-style="eclipse"] .btn:hover:not(:disabled),
+html[data-ui-style="eclipse"] .ec-btn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+}
+
+html[data-ui-style="eclipse"] .btn.bg-violet-600,
+html[data-ui-style="eclipse"] aside a[aria-current="page"],
+html[data-ui-style="eclipse"] aside button[aria-current="page"] {
+  background: var(--ec-accent) !important;
+  color: var(--ec-accent-ink) !important;
+  border-color: var(--border-hover) !important;
+  box-shadow: 0 4px 16px var(--ec-accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* Inputs, selects, textareas */
+html[data-ui-style="eclipse"] .ctp-input,
+html[data-ui-style="eclipse"] input[type="text"],
+html[data-ui-style="eclipse"] input[type="search"],
+html[data-ui-style="eclipse"] input[type="email"],
+html[data-ui-style="eclipse"] input[type="password"],
+html[data-ui-style="eclipse"] input[type="number"],
+html[data-ui-style="eclipse"] input[type="date"],
+html[data-ui-style="eclipse"] select,
+html[data-ui-style="eclipse"] textarea {
+  background-color: var(--ec-field) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.95rem;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+html[data-ui-style="eclipse"] .ctp-input:focus,
+html[data-ui-style="eclipse"] input:focus,
+html[data-ui-style="eclipse"] select:focus,
+html[data-ui-style="eclipse"] textarea:focus {
+  border-color: var(--ec-accent) !important;
+  box-shadow: var(--ec-focus);
+}
+
+/* Range sliders */
+html[data-ui-style="eclipse"] input[type="range"] {
+  accent-color: var(--ec-accent);
+}
+
+/* Eclipse UI Showcase / Reusable Kit Primitives */
+.ec-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.ec-btn.ec-sm {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.ec-btn.ec-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.ec-btn.ec-ghost:hover:not(:disabled) {
+  background: var(--ec-accent-soft);
+  border-color: var(--border);
+}
+
+.ec-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--ec-field);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+.ec-segmented button {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  cursor: pointer;
+}
+.ec-segmented button[aria-pressed="true"] {
+  background: var(--ec-accent);
+  color: var(--ec-accent-ink);
+  box-shadow: 0 2px 10px var(--ec-accent-soft);
+}
+
+.ec-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--ec-accent-soft);
+  color: var(--ec-accent);
+  border: 1px solid var(--border-hover);
+}
+
+.ec-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--ec-field);
+  border: 1px solid var(--border);
+}
+.ec-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--ec-accent);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ec-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 1rem;
+  background: var(--ec-accent-soft);
+  border: 1px solid var(--border-hover);
+  font-size: 13px;
+}
+
+.ec-accordion details {
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--ec-glass);
+  padding: 10px 14px;
+}
+.ec-accordion summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+.ec-accordion details[open] summary {
+  margin-bottom: 6px;
+  color: var(--ec-accent);
+}

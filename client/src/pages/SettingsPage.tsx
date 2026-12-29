@@ -31,7 +31,8 @@ import { PixelAvatarBadge } from "../auth/PixelAvatarBadge";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { SpringSwitch } from "../components/SpringSwitch";
 import { useSound } from "../context/SoundContext";
-import { useTheme, type ThemePreference } from "../context/ThemeContext";
+import { useTheme, type ThemePreference, type UiStyle } from "../context/ThemeContext";
+import { EclipseShowcase } from "../components/EclipseShowcase";
 import { useVoice } from "../context/VoiceContext";
 import { useToast } from "../components/Toast";
 
@@ -63,6 +64,8 @@ export function SettingsPage() {
   const {
     themePreference,
     setTheme,
+    uiStyle,
+    setUiStyle,
     reducedMotion,
     setReducedMotion,
     performanceMode,
@@ -395,7 +398,7 @@ export function SettingsPage() {
                             <button
                               key={id}
                               type="button"
-                              onClick={() => setTheme(id)}
+                              onClick={(e) => setTheme(id, e.currentTarget)}
                               className={`btn fx-13 !min-h-[34px] !px-3 !py-1 !rounded-lg !text-xs !normal-case !tracking-normal font-bold ${
                                 active
                                   ? "!border-violet-400 bg-violet-600 !text-white"
@@ -406,6 +409,34 @@ export function SettingsPage() {
                                 <Icon className="w-3.5 h-3.5" />
                                 <span>{label}</span>
                               </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[var(--muted)]">UI Style</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: "ragnarok", label: "RAGNAROK Classic" },
+                            { id: "eclipse", label: "Eclipse UI" },
+                          ] as { id: UiStyle; label: string }[]
+                        ).map(({ id, label }) => {
+                          const active = uiStyle === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => setUiStyle(id)}
+                              className={`btn fx-13 !min-h-[34px] !px-3 !py-1 !rounded-lg !text-xs !normal-case !tracking-normal font-bold ${
+                                active
+                                  ? "!border-violet-400 bg-violet-600 !text-white"
+                                  : "!border-[var(--border)] bg-[var(--bg)] !text-[var(--muted)]"
+                              }`}
+                            >
+                              <span className="btn-label">{label}</span>
                             </button>
                           );
                         })}
@@ -638,41 +669,73 @@ export function SettingsPage() {
           )}
 
           {section === "appearance" && (
-            <div className="rounded-2xl border border-violet-200 dark:border-violet-500/25 bg-white dark:bg-[#0e0a1b]/95 p-6 space-y-5">
-              <h2 className="text-base font-extrabold flex items-center gap-2">
-                <Palette className="w-4 h-4 text-violet-400" /> Appearance & Motion
-              </h2>
-              <div className="space-y-4 max-w-lg">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-sm font-semibold">Theme Mode</span>
-                  <div className="flex gap-2">
-                    {themeChoices.map(({ id, label, Icon }) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setTheme(id)}
-                        className={`btn fx-13 !min-h-[38px] !px-4 !rounded-xl !text-xs ${
-                          themePreference === id
-                            ? "!border-violet-400 bg-violet-600 !text-white"
-                            : "!border-[var(--border)] bg-[var(--bg)]"
-                        }`}
-                      >
-                        <span className="btn-label inline-flex items-center gap-1.5">
-                          <Icon className="w-3.5 h-3.5" /> {label}
-                        </span>
-                      </button>
-                    ))}
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-500/25 bg-white dark:bg-[#0e0a1b]/95 p-6 space-y-5">
+                <h2 className="text-base font-extrabold flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-violet-400" /> Appearance & Motion
+                </h2>
+                <div className="space-y-4 max-w-lg">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span className="text-sm font-semibold block">UI Design System</span>
+                      <span className="text-xs text-[var(--muted)]">
+                        Switch between RAGNAROK Classic and Eclipse UI glass &amp; metal components.
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      {(
+                        [
+                          { id: "ragnarok", label: "RAGNAROK" },
+                          { id: "eclipse", label: "Eclipse UI" },
+                        ] as { id: UiStyle; label: string }[]
+                      ).map(({ id, label }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setUiStyle(id)}
+                          className={`btn fx-13 !min-h-[38px] !px-4 !rounded-xl !text-xs ${
+                            uiStyle === id
+                              ? "!border-violet-400 bg-violet-600 !text-white"
+                              : "!border-[var(--border)] bg-[var(--bg)]"
+                          }`}
+                        >
+                          <span className="btn-label">{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-sm font-semibold">Theme Mode</span>
+                    <div className="flex gap-2">
+                      {themeChoices.map(({ id, label, Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={(e) => setTheme(id, e.currentTarget)}
+                          className={`btn fx-13 !min-h-[38px] !px-4 !rounded-xl !text-xs ${
+                            themePreference === id
+                              ? "!border-violet-400 bg-violet-600 !text-white"
+                              : "!border-[var(--border)] bg-[var(--bg)]"
+                          }`}
+                        >
+                          <span className="btn-label inline-flex items-center gap-1.5">
+                            <Icon className="w-3.5 h-3.5" /> {label}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-semibold">Performance Mode</span>
+                    <SpringSwitch checked={performanceMode} ariaLabel="Performance Mode" onChange={setPerformanceMode} />
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-semibold">Reduced Motion</span>
+                    <SpringSwitch checked={reducedMotion} ariaLabel="Reduced Motion" onChange={setReducedMotion} />
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold">Performance Mode</span>
-                  <SpringSwitch checked={performanceMode} ariaLabel="Performance Mode" onChange={setPerformanceMode} />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold">Reduced Motion</span>
-                  <SpringSwitch checked={reducedMotion} ariaLabel="Reduced Motion" onChange={setReducedMotion} />
-                </div>
               </div>
+              {uiStyle === "eclipse" && <EclipseShowcase />}
             </div>
           )}
 

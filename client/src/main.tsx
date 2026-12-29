@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import "./styles/index.css";
+import "./styles/eclipse.css";
 import App from "./App";
 
 if (
