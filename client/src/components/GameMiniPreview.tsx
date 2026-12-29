@@ -40,6 +40,7 @@ export function GameMiniPreview({ gameId }: { gameId: string }) {
         {gameId === "dots-and-boxes" && <DotsMini tick={tick} />}
         {gameId === "football" && <FootballMini stopAnimations={stopAnimations} />}
         {gameId === "carrom" && <CarromMini stopAnimations={stopAnimations} />}
+        {gameId === "atlas-drop" && <AtlasDropMini stopAnimations={stopAnimations} />}
       </div>
     </div>
   );
@@ -357,6 +358,20 @@ function CarromMini({ stopAnimations }: { stopAnimations: boolean }) {
         transition={stopAnimations ? undefined : { repeat: Infinity, duration: 1.5, ease: "easeOut" }}
         className="absolute left-6 h-3 w-3 rounded-full bg-[#f0d47a] border border-black/60"
       />
+    </div>
+  );
+}
+
+function AtlasDropMini({ stopAnimations }: { stopAnimations: boolean }) {
+  return (
+    <div className="relative w-full h-16 rounded-lg border border-amber-500/35 bg-[#121318] overflow-hidden flex items-center justify-center">
+      <div className="w-10 h-10 rounded-full border border-sky-400/40 bg-sky-500/10 flex items-center justify-center">
+        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+        {!stopAnimations && <span className="absolute h-6 w-6 rounded-full border border-amber-400/60 kn-radar-ring" />}
+      </div>
+      <span className="ml-3 text-[10px] font-mono-tabular font-bold text-amber-300">
+        4,920 pts
+      </span>
     </div>
   );
 }

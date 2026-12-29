@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import "./styles/index.css";
 import "./styles/eclipse.css";
+import "./styles/kinetics.css";
 import App from "./App";
 
 if (

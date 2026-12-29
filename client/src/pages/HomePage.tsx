@@ -88,7 +88,8 @@ function matchesFilter(game: GameMeta, tab: HomeFilterTab): boolean {
     game.id === "guess-the-logo" ||
     game.id === "flag-frenzy" ||
     game.id === "spot-the-difference" ||
-    game.id === "higher-or-lower"
+    game.id === "higher-or-lower" ||
+    game.id === "atlas-drop"
   );
 }
 
@@ -157,6 +158,11 @@ const CARD_STYLES: Record<string, { borderHover: string; badge: string; tag: str
     borderHover: "hover:border-amber-600 hover:shadow-[0_10px_28px_rgba(217,119,6,0.14)]",
     badge: "border-amber-600/30 bg-amber-600/10 text-amber-800 dark:text-amber-400",
     tag: "Board",
+  },
+  "atlas-drop": {
+    borderHover: "hover:border-amber-500 hover:shadow-[0_10px_28px_rgba(255,138,0,0.18)]",
+    badge: "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300",
+    tag: "World Atlas",
   },
 };
 

@@ -102,6 +102,13 @@ const GAME_SEO_COPY: Record<
     keywords:
       "play Carrom online, Carrom multiplayer game, free carrom board browser game, play games with friends online, RAGNAROK",
   },
+  "atlas-drop": {
+    title: "Atlas Drop – Play Free Online World Pin-Drop Game | RAGNAROK",
+    description:
+      "Decode world telemetry clues and drop your pin closest to the real-world landmark on RAGNAROK. Play Classic Points or HP Duel free in your browser.",
+    keywords:
+      "play Atlas Drop online, geography pin drop game, multiplayer world map quiz, free browser game with friends, RAGNAROK",
+  },
 };
 
 export interface RouteSeoMeta {

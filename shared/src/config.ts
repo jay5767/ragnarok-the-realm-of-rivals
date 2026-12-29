@@ -30,6 +30,7 @@ export const FEATURE_FLAGS = {
     "dots-and-boxes",
     "football",
     "carrom",
+    "atlas-drop",
   ] as readonly string[],
 } as const;
 

@@ -420,6 +420,26 @@ export const PLANNED_GAME_CATALOG: GameMeta[] = [
     defaultSettings: {},
     implemented: true,
   },
+  {
+    id: "atlas-drop",
+    name: "Atlas Drop",
+    description: "Decode kinetic world telemetry clues and drop your pin closest to the real-world target!",
+    minPlayers: 1,
+    maxPlayers: 12,
+    soloAllowed: true,
+    howToPlay: {
+      summary:
+        "Read live geographical telemetry (biome, elevation, hemisphere, and landmark clues), pan and zoom the interactive world atlas, and lock in your pin before time runs out.",
+      steps: [
+        "Inspect the mystery location's biome, climate, and progressive field clues.",
+        "Tap anywhere on the interactive world atlas to drop your kinetic radar pin.",
+        "Lock in your guess to score up to 5,000 points by geodesic distance—or outlast rivals in HP Duel mode!",
+      ],
+    },
+    settingsSchema: [],
+    defaultSettings: {},
+    implemented: true,
+  },
 ];
 
 export const GameSettingsSchemaValidator = z.record(z.unknown());
