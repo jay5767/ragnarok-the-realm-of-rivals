@@ -1,4 +1,5 @@
-/* Eclipse UI — Tactile Glass & Metal Design System
+/* Eclipse UI — Exact Tactile Glass & Metal Design System
+   Matched 1:1 to Eclipse UI tokens & component specs.
    Activated when <html data-ui-style="eclipse"> is set in Settings. */
 
 /* Circular View Transition reveal support */
@@ -11,142 +12,232 @@
   z-index: 9999;
 }
 
-html[data-ui-style="eclipse"][data-theme="dark"] {
-  --bg: #0e0e0f;
-  --surface: #17171a;
-  --border: rgba(255, 255, 255, 0.11);
-  --border-hover: rgba(255, 211, 147, 0.42);
-  --text: #f5f5f7;
-  --muted: #9b9ba4;
+@keyframes ec-polish {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
+  }
+}
 
-  --ec-accent: #ffd393;
-  --ec-accent-ink: #161108;
-  --ec-accent-soft: rgba(255, 211, 147, 0.14);
-  --ec-glass: rgba(24, 24, 28, 0.76);
-  --ec-glass-strong: rgba(30, 30, 35, 0.88);
-  --ec-field: rgba(12, 12, 14, 0.75);
-  --ec-rim: rgba(255, 255, 255, 0.1);
-  --ec-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --ec-focus: 0 0 0 3px rgba(255, 211, 147, 0.28);
+html[data-ui-style="eclipse"][data-theme="dark"] {
+  --ec-bg: #0e0e0f;
+  --ec-panel: #1b1a1b;
+  --ec-raised: #2b2929;
+  --ec-pop: #242323;
+  --ec-field: rgba(16, 16, 17, 0.79);
+  --ec-text: #f7f5f2;
+  --ec-soft: #b6b2ae;
+  --ec-muted: #a09d99;
+  --ec-accent: #ecc99c;
+  --ec-fill: #201c18;
+  --ec-focus: #ffd497;
+  --ec-ok: #afd6b9;
+  --ec-error: #ffaba2;
+  --ec-line: rgba(255, 255, 255, 0.13);
+  --ec-border: rgba(255, 255, 255, 0.26);
+  --ec-wash: rgba(255, 255, 255, 0.055);
+  --ec-surface: radial-gradient(110% 100% at 0% 0%, rgba(255, 248, 240, 0.04), transparent 70%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.024), transparent 65%), var(--ec-panel);
+  --ec-glass: radial-gradient(120% 90% at 15% 0%, rgba(255, 224, 185, 0.09), transparent 55%),
+    linear-gradient(165deg, rgba(77, 73, 70, 0.89), rgba(39, 37, 37, 0.93) 56%, rgba(52, 48, 45, 0.96));
+  --ec-rim: linear-gradient(145deg, rgba(255, 248, 238, 0.45), rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0.05) 65%, rgba(255, 236, 208, 0.28));
+  --ec-gloss: inset 0 1px 1px rgba(255, 255, 255, 0.2), inset 0 -1px 2px rgba(255, 228, 194, 0.08), 0 8px 22px rgba(0, 0, 0, 0.45);
+  --ec-recess: inset 0 2px 4px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.06);
+  --ec-primary-bg: linear-gradient(169deg, #fffefa 1%, #f5eee4 25%, #ded2c4 58%, #fff9ee 100%);
+  --ec-primary-ink: #241f19;
+  --ec-primary-shadow: inset 0 1px 2px #ffffff, 0 8px 22px rgba(0, 0, 0, 0.45);
+  --ec-switch-on: linear-gradient(160deg, #f3d7b3, #cfa26d 65%, #e8c395);
+  --ec-thumb-bg: radial-gradient(circle at 35% 30%, #ffffff, #e6ded3 65%, #c5bbb0);
+
+  /* Map RAGNAROK core variables */
+  --bg: var(--ec-bg);
+  --surface: var(--ec-panel);
+  --border: var(--ec-line);
+  --border-hover: var(--ec-border);
+  --text: var(--ec-text);
+  --muted: var(--ec-muted);
 }
 
 html[data-ui-style="eclipse"][data-theme="light"] {
-  --bg: #f4f3ef;
-  --surface: #ffffff;
-  --border: rgba(20, 20, 24, 0.11);
-  --border-hover: rgba(120, 72, 9, 0.4);
-  --text: #141416;
-  --muted: #5c5c66;
+  --ec-bg: #f4f1ec;
+  --ec-panel: #faf8f5;
+  --ec-raised: #e6e1d9;
+  --ec-pop: #fcfaf6;
+  --ec-field: #f2efeb;
+  --ec-text: #26211e;
+  --ec-soft: #554f49;
+  --ec-muted: #68625d;
+  --ec-accent: #80531e;
+  --ec-fill: #fffaf3;
+  --ec-focus: #84521c;
+  --ec-ok: #275e41;
+  --ec-error: #9c3931;
+  --ec-line: rgba(69, 48, 29, 0.16);
+  --ec-border: rgba(57, 37, 17, 0.38);
+  --ec-wash: rgba(96, 70, 39, 0.05);
+  --ec-surface: linear-gradient(135deg, rgba(255, 255, 255, 0.6), transparent), var(--ec-panel);
+  --ec-glass: linear-gradient(168deg, #fffefa 0%, #dfd8cf 60%, #f7f1e8 100%);
+  --ec-rim: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(110, 86, 62, 0.18) 48%, rgba(255, 255, 255, 0.85));
+  --ec-gloss: inset 0 1px 1px #ffffff, inset 0 -1px 2px rgba(64, 50, 38, 0.1), 0 6px 18px rgba(40, 28, 16, 0.1);
+  --ec-recess: inset 0 2px 4px rgba(64, 50, 38, 0.095), 0 1px 0 #ffffff;
+  --ec-primary-bg: linear-gradient(160deg, #524a43, #181616 57%, #3e3832);
+  --ec-primary-ink: #fffbf5;
+  --ec-primary-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.24), 0 8px 20px rgba(24, 20, 16, 0.26);
+  --ec-switch-on: linear-gradient(160deg, #edd0aa, #c99962 65%, #e2ba89);
+  --ec-thumb-bg: radial-gradient(circle at 35% 30%, #ffffff, #ebe4da 65%, #cfc5b8);
 
-  --ec-accent: #784809;
-  --ec-accent-ink: #ffffff;
-  --ec-accent-soft: rgba(120, 72, 9, 0.1);
-  --ec-glass: rgba(255, 255, 255, 0.82);
-  --ec-glass-strong: rgba(255, 255, 255, 0.94);
-  --ec-field: rgba(244, 243, 239, 0.85);
-  --ec-rim: rgba(255, 255, 255, 0.9);
-  --ec-shadow: 0 14px 36px rgba(20, 18, 14, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --ec-focus: 0 0 0 3px rgba(120, 72, 9, 0.22);
+  /* Map RAGNAROK core variables */
+  --bg: var(--ec-bg);
+  --surface: var(--ec-panel);
+  --border: var(--ec-line);
+  --border-hover: var(--ec-border);
+  --text: var(--ec-text);
+  --muted: var(--ec-muted);
 }
 
 html[data-ui-style="eclipse"] body {
-  background-color: var(--bg);
-  background-image: radial-gradient(
-    ellipse 80% 50% at 50% -10%,
-    var(--ec-accent-soft),
-    transparent 65%
-  );
-  color: var(--text);
+  background-color: var(--ec-bg);
+  color: var(--ec-text);
+  letter-spacing: -0.01em;
+}
+
+html[data-ui-style="eclipse"] h1 {
+  letter-spacing: -0.045em;
+  font-weight: 600;
+}
+
+html[data-ui-style="eclipse"] h2,
+html[data-ui-style="eclipse"] h3 {
+  letter-spacing: -0.025em;
 }
 
 html[data-ui-style="eclipse"] *:focus-visible {
-  outline: none;
-  box-shadow: var(--ec-focus);
+  outline: 2px solid var(--ec-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ec-accent) 22%, transparent);
 }
 
-/* Header & Sidebar glass masthead */
+/* Header & Sidebar frosted masthead */
 html[data-ui-style="eclipse"] header,
 html[data-ui-style="eclipse"] aside {
-  background: var(--ec-glass-strong) !important;
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border-color: var(--border) !important;
+  background: color-mix(in srgb, var(--ec-panel) 78%, transparent) !important;
+  backdrop-filter: blur(24px) saturate(0.85);
+  -webkit-backdrop-filter: blur(24px) saturate(0.85);
+  border-color: var(--ec-line) !important;
 }
 
-/* Tactile glass cards & panels */
+/* Panels & Cards (.ec-panel) */
 html[data-ui-style="eclipse"] .ctp-card,
 html[data-ui-style="eclipse"] .ctp-card-solid,
 html[data-ui-style="eclipse"] .ec-panel,
-html[data-ui-style="eclipse"] .ec-frost,
 html[data-ui-style="eclipse"] main .rounded-2xl.border,
 html[data-ui-style="eclipse"] main .rounded-3xl.border {
-  background: var(--ec-glass) !important;
-  backdrop-filter: blur(16px) saturate(135%);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
-  border-color: var(--border) !important;
-  box-shadow: var(--ec-shadow);
-  border-radius: 1.35rem;
+  background: var(--ec-surface) !important;
+  border: 1px solid var(--ec-line) !important;
+  border-radius: 1.25rem !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 28px rgba(0, 0, 0, 0.14);
+  transition: border-color 180ms ease;
 }
 
-html[data-ui-style="eclipse"] .ctp-card-interactive:hover {
-  border-color: var(--border-hover) !important;
-  transform: translateY(-1px);
+html[data-ui-style="eclipse"] .ec-frost {
+  background: color-mix(in srgb, var(--ec-panel) 74%, transparent) !important;
+  backdrop-filter: blur(25px) saturate(0.8);
+  -webkit-backdrop-filter: blur(25px) saturate(0.8);
+  border: 1px solid var(--ec-border) !important;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.26), 0 18px 46px rgba(0, 0, 0, 0.28);
 }
 
-/* Primary & secondary buttons */
+html[data-ui-style="eclipse"] .ctp-card-interactive:hover,
+html[data-ui-style="eclipse"] .ec-panel:hover {
+  border-color: var(--ec-border) !important;
+}
+
+/* Primary Pill Buttons (.ec-primary) */
 html[data-ui-style="eclipse"] .ctp-btn-primary,
 html[data-ui-style="eclipse"] .ec-btn.ec-primary {
-  background: var(--ec-accent) !important;
-  color: var(--ec-accent-ink) !important;
+  position: relative;
+  overflow: hidden;
+  background: var(--ec-primary-bg) !important;
+  color: var(--ec-primary-ink) !important;
   border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  border-radius: 9999px !important;
-  box-shadow: 0 6px 20px var(--ec-accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  font-weight: 700;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, box-shadow 150ms ease;
+  border-radius: 100rem !important;
+  box-shadow: var(--ec-primary-shadow);
+  font-weight: 600;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease;
 }
 
 html[data-ui-style="eclipse"] .ctp-btn-primary:hover:not(:disabled),
 html[data-ui-style="eclipse"] .ec-btn.ec-primary:hover:not(:disabled) {
   opacity: 1;
-  filter: brightness(1.06);
+  filter: brightness(1.08);
   transform: translateY(-1px);
 }
 
-html[data-ui-style="eclipse"] .ctp-btn-primary:active:not(:disabled),
-html[data-ui-style="eclipse"] .ec-btn.ec-primary:active:not(:disabled),
-html[data-ui-style="eclipse"] .ctp-btn-secondary:active:not(:disabled),
-html[data-ui-style="eclipse"] .btn:active:not(:disabled),
-html[data-ui-style="eclipse"] .ec-btn:active:not(:disabled) {
-  transform: scale(0.97);
+/* Glass / Secondary Pill Buttons (.ec-btn) */
+html[data-ui-style="eclipse"] .ctp-btn-secondary,
+html[data-ui-style="eclipse"] .btn:not(.ec-ghost),
+html[data-ui-style="eclipse"] .ec-btn:not(.ec-primary):not(.ec-ghost) {
+  position: relative;
+  overflow: hidden;
+  background: var(--ec-glass);
+  color: var(--ec-text);
+  border: 1px solid var(--ec-line);
+  border-radius: 100rem !important;
+  box-shadow: var(--ec-gloss);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, border-color 150ms ease;
 }
 
-html[data-ui-style="eclipse"] .ctp-btn-secondary,
-html[data-ui-style="eclipse"] .btn,
-html[data-ui-style="eclipse"] .ec-btn {
-  background: var(--ec-glass-strong);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 9999px;
-  box-shadow: inset 0 1px 0 var(--ec-rim);
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, background-color 150ms ease;
+html[data-ui-style="eclipse"] .ctp-btn-secondary::after,
+html[data-ui-style="eclipse"] .ec-btn:not(.ec-ghost)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-140%) skewX(-22deg);
+  opacity: 0;
+}
+
+html[data-ui-style="eclipse"] .ctp-btn-secondary:hover:not(:disabled)::after,
+html[data-ui-style="eclipse"] .ec-btn:not(.ec-ghost):hover:not(:disabled)::after {
+  animation: ec-polish 680ms ease-out;
 }
 
 html[data-ui-style="eclipse"] .ctp-btn-secondary:hover:not(:disabled),
 html[data-ui-style="eclipse"] .btn:hover:not(:disabled),
-html[data-ui-style="eclipse"] .ec-btn:hover:not(:disabled) {
-  border-color: var(--border-hover);
+html[data-ui-style="eclipse"] .ec-btn:not(.ec-ghost):hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  border-color: var(--ec-border);
 }
 
+html[data-ui-style="eclipse"] .ctp-btn-primary:active:not(:disabled),
+html[data-ui-style="eclipse"] .ctp-btn-secondary:active:not(:disabled),
+html[data-ui-style="eclipse"] .btn:active:not(:disabled),
+html[data-ui-style="eclipse"] .ec-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.955);
+  filter: brightness(0.92);
+  box-shadow: var(--ec-recess);
+}
+
+/* Active state overrides for Settings / Sidebar */
 html[data-ui-style="eclipse"] .btn.bg-violet-600,
 html[data-ui-style="eclipse"] aside a[aria-current="page"],
 html[data-ui-style="eclipse"] aside button[aria-current="page"] {
-  background: var(--ec-accent) !important;
-  color: var(--ec-accent-ink) !important;
-  border-color: var(--border-hover) !important;
-  box-shadow: 0 4px 16px var(--ec-accent-soft), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: var(--ec-primary-bg) !important;
+  color: var(--ec-primary-ink) !important;
+  border-color: transparent !important;
+  box-shadow: var(--ec-primary-shadow) !important;
 }
 
-/* Inputs, selects, textareas */
+/* Recessed Inputs, Selects, Textareas */
 html[data-ui-style="eclipse"] .ctp-input,
 html[data-ui-style="eclipse"] input[type="text"],
 html[data-ui-style="eclipse"] input[type="search"],
@@ -157,10 +248,10 @@ html[data-ui-style="eclipse"] input[type="date"],
 html[data-ui-style="eclipse"] select,
 html[data-ui-style="eclipse"] textarea {
   background-color: var(--ec-field) !important;
-  color: var(--text) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 0.95rem;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+  color: var(--ec-text) !important;
+  border: 1px solid var(--ec-border) !important;
+  border-radius: 0.625rem;
+  box-shadow: var(--ec-recess);
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
@@ -168,90 +259,163 @@ html[data-ui-style="eclipse"] .ctp-input:focus,
 html[data-ui-style="eclipse"] input:focus,
 html[data-ui-style="eclipse"] select:focus,
 html[data-ui-style="eclipse"] textarea:focus {
-  border-color: var(--ec-accent) !important;
-  box-shadow: var(--ec-focus);
+  border-color: var(--ec-focus) !important;
+  box-shadow: var(--ec-recess), 0 0 0 3px color-mix(in srgb, var(--ec-accent) 22%, transparent);
 }
 
-/* Range sliders */
+/* Sliders */
 html[data-ui-style="eclipse"] input[type="range"] {
   accent-color: var(--ec-accent);
+  height: 0.42rem;
+  border-radius: 100rem;
 }
 
-/* Eclipse UI Showcase / Reusable Kit Primitives */
+/* Switches */
+html[data-ui-style="eclipse"] .switch .track {
+  background: var(--ec-field) !important;
+  border: 1px solid var(--ec-line) !important;
+  box-shadow: var(--ec-recess) !important;
+}
+html[data-ui-style="eclipse"] .switch input:checked + .track {
+  background: var(--ec-switch-on) !important;
+  border-color: rgba(255, 224, 185, 0.45) !important;
+  box-shadow: 0 0 16px rgba(244, 193, 139, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.4) !important;
+}
+html[data-ui-style="eclipse"] .switch .thumb {
+  background: var(--ec-thumb-bg) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 1px #ffffff !important;
+  transition: transform 260ms cubic-bezier(0.24, 0.86, 0.27, 1.14) !important;
+}
+
+/* Reusable Eclipse Kit Classes */
 .ec-btn {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 13px;
-  font-weight: 600;
+  min-height: 2.75rem;
+  padding: 0.66rem 1.15rem;
+  font-size: 0.92rem;
+  font-weight: 540;
+  line-height: 1.25;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 0.5rem;
   cursor: pointer;
 }
 .ec-btn.ec-sm {
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.82rem;
+}
+.ec-btn.ec-icon-btn {
+  width: 2.75rem;
+  padding: 0;
+  aspect-ratio: 1;
 }
 .ec-btn.ec-ghost {
   background: transparent;
-  border-color: transparent;
+  border: 1px solid transparent;
   box-shadow: none;
+  color: var(--ec-soft);
+  border-radius: 100rem;
 }
 .ec-btn.ec-ghost:hover:not(:disabled) {
-  background: var(--ec-accent-soft);
-  border-color: var(--border);
+  background: var(--ec-wash);
+  color: var(--ec-text);
 }
 
-.ec-segmented {
+.ec-segments {
   display: inline-flex;
   padding: 3px;
-  border-radius: 9999px;
+  border-radius: 100rem;
   background: var(--ec-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--ec-line);
+  box-shadow: var(--ec-recess);
   gap: 2px;
 }
-.ec-segmented button {
-  padding: 6px 14px;
-  border-radius: 9999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+.ec-segments button {
+  padding: 0.42rem 0.95rem;
+  border-radius: 100rem;
+  font-size: 0.8rem;
+  font-weight: 550;
+  color: var(--ec-soft);
   cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, box-shadow 160ms ease;
 }
-.ec-segmented button[aria-pressed="true"] {
-  background: var(--ec-accent);
-  color: var(--ec-accent-ink);
-  box-shadow: 0 2px 10px var(--ec-accent-soft);
+.ec-segments button[aria-pressed="true"] {
+  background: var(--ec-glass);
+  color: var(--ec-text);
+  box-shadow: var(--ec-gloss);
+}
+
+.ec-switch {
+  appearance: none;
+  position: relative;
+  width: 3.56em;
+  height: 2.04em;
+  font-size: 14px;
+  border-radius: 100rem;
+  background: var(--ec-field);
+  border: 1px solid var(--ec-line);
+  box-shadow: var(--ec-recess);
+  cursor: pointer;
+  transition: background 200ms ease, box-shadow 200ms ease;
+}
+.ec-switch::after {
+  content: "";
+  position: absolute;
+  top: 0.16em;
+  left: 0.18em;
+  width: 1.62em;
+  height: 1.62em;
+  border-radius: 50%;
+  background: var(--ec-thumb-bg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 1px #ffffff;
+  transition: transform 260ms cubic-bezier(0.24, 0.86, 0.27, 1.14);
+}
+.ec-switch:checked {
+  background: var(--ec-switch-on);
+  border-color: rgba(255, 224, 185, 0.45);
+  box-shadow: 0 0 16px rgba(244, 193, 139, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+.ec-switch:checked::after {
+  transform: translateX(1.5em);
 }
 
 .ec-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 700;
-  background: var(--ec-accent-soft);
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 100rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--ec-wash);
+  border: 1px solid var(--ec-line);
+  color: var(--ec-soft);
+}
+.ec-badge.ec-success {
+  color: var(--ec-ok);
+  border-color: color-mix(in srgb, var(--ec-ok) 35%, transparent);
+  background: color-mix(in srgb, var(--ec-ok) 12%, transparent);
+}
+.ec-badge.ec-tint {
   color: var(--ec-accent);
-  border: 1px solid var(--border-hover);
+  border-color: color-mix(in srgb, var(--ec-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--ec-accent) 12%, transparent);
 }
 
 .ec-progress {
   width: 100%;
-  height: 8px;
-  border-radius: 9999px;
+  height: 0.45rem;
+  border-radius: 100rem;
   overflow: hidden;
   background: var(--ec-field);
-  border: 1px solid var(--border);
+  border: 1px solid var(--ec-line);
+  box-shadow: var(--ec-recess);
 }
 .ec-progress > span {
   display: block;
   height: 100%;
-  border-radius: 9999px;
+  border-radius: 100rem;
   background: var(--ec-accent);
   transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -260,27 +424,27 @@ html[data-ui-style="eclipse"] input[type="range"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: 1rem;
-  background: var(--ec-accent-soft);
-  border: 1px solid var(--border-hover);
-  font-size: 13px;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.625rem;
+  background: var(--ec-panel);
+  border: 1px solid var(--ec-line);
+  font-size: 0.875rem;
 }
 
 .ec-accordion details {
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--ec-glass);
-  padding: 10px 14px;
+  border: 1px solid var(--ec-line);
+  border-radius: 0.85rem;
+  background: var(--ec-panel);
+  padding: 0.75rem 1rem;
 }
 .ec-accordion summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 600;
   list-style: none;
 }
 .ec-accordion details[open] summary {
-  margin-bottom: 6px;
+  margin-bottom: 0.4rem;
   color: var(--ec-accent);
 }

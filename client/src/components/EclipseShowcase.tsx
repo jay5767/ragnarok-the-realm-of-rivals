@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { Bell, Check, Loader2, Minus, Plus, Sparkles } from "lucide-react";
+import { ArrowRight, Bell, Check, Loader2, Minus, Plus, Star } from "lucide-react";
 import { useToast } from "./Toast";
-import { SpringSwitch } from "./SpringSwitch";
 
 export function EclipseShowcase() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [segment, setSegment] = useState<"all" | "active" | "saved">("all");
-  const [sliderVal, setSliderVal] = useState(72);
+  const [fav, setFav] = useState(true);
+  const [segment, setSegment] = useState<"day" | "week" | "month">("week");
+  const [sliderVal, setSliderVal] = useState(68);
   const [stepperVal, setStepperVal] = useState(4);
   const [switchA, setSwitchA] = useState(true);
+  const [switchB, setSwitchB] = useState(false);
   const [showAlert, setShowAlert] = useState(true);
 
   const handleLoad = () => {
@@ -17,36 +18,41 @@ export function EclipseShowcase() {
     setLoading(true);
     window.setTimeout(() => {
       setLoading(false);
-      showToast("Eclipse UI action completed", "success");
+      showToast("Saved", "success");
     }, 900);
   };
 
   return (
-    <div className="ec-panel rounded-2xl border border-[var(--border)] p-5 space-y-5">
+    <div className="ec-panel p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-extrabold flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-400" />
-            <span>Eclipse UI Components</span>
-          </h3>
+          <h3 className="text-sm font-semibold">Eclipse UI Kit</h3>
           <p className="text-xs text-[var(--muted)]">
-            Tactile glass &amp; metal controls active across the entire site.
+            Tactile glass &amp; metal components active across RAGNAROK.
           </p>
         </div>
-        <span className="ec-badge">
-          <Check className="w-3 h-3" /> Active Kit
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="ec-badge ec-success">Active</span>
+          <span className="ec-badge ec-tint">Pro</span>
+        </div>
       </div>
 
-      {/* Actions */}
+      {/* Buttons */}
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          onClick={() => showToast("Primary Eclipse action", "success")}
+          onClick={() => showToast("Continue clicked", "success")}
           className="ec-btn ec-primary"
         >
-          <Bell className="w-3.5 h-3.5" />
-          <span>Primary</span>
+          <span>Continue</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => showToast("Cancelled", "info")}
+          className="ec-btn"
+        >
+          Cancel
         </button>
         <button
           type="button"
@@ -55,22 +61,55 @@ export function EclipseShowcase() {
           disabled={loading}
           className="ec-btn"
         >
-          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-          <span>{loading ? "Syncing..." : "Loading Button"}</span>
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+          <span>{loading ? "Saving..." : "Save"}</span>
         </button>
         <button
           type="button"
-          onClick={() => showToast("Ghost action triggered", "info")}
+          aria-pressed={fav}
+          aria-label="Favorite"
+          onClick={() => setFav((v) => !v)}
+          className="ec-btn ec-icon-btn"
+          style={fav ? { color: "var(--ec-accent)" } : undefined}
+        >
+          <Star className="w-4 h-4" fill={fav ? "currentColor" : "none"} />
+        </button>
+        <button
+          type="button"
+          onClick={() => showToast("Toast triggered", "info")}
           className="ec-btn ec-ghost"
         >
-          Ghost
+          <Bell className="w-4 h-4" />
+          <span>Notify</span>
         </button>
+      </div>
+
+      {/* Switches */}
+      <div className="flex flex-wrap items-center gap-6">
+        <label className="inline-flex items-center gap-3 text-xs font-medium cursor-pointer">
+          <input
+            type="checkbox"
+            className="ec-switch"
+            checked={switchA}
+            onChange={(e) => setSwitchA(e.target.checked)}
+          />
+          <span>Enabled</span>
+        </label>
+        <label className="inline-flex items-center gap-3 text-xs font-medium cursor-pointer">
+          <input
+            type="checkbox"
+            className="ec-switch"
+            checked={switchB}
+            onChange={(e) => setSwitchB(e.target.checked)}
+          />
+          <span>Muted</span>
+        </label>
       </div>
 
       {/* Segmented control & Stepper */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="ec-segmented" role="group" aria-label="Eclipse segmented control">
-          {(["all", "active", "saved"] as const).map((item) => (
+        <div className="ec-segments" role="group" aria-label="Timeframe">
+          {(["day", "week", "month"] as const).map((item) => (
             <button
               key={item}
               type="button"
@@ -88,16 +127,16 @@ export function EclipseShowcase() {
             type="button"
             onClick={() => setStepperVal((v) => Math.max(1, v - 1))}
             aria-label="Decrease"
-            className="ec-btn ec-sm"
+            className="ec-btn ec-icon-btn ec-sm"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
-          <span className="font-mono-tabular text-xs font-bold px-2">{stepperVal}</span>
+          <span className="font-mono-tabular text-xs font-semibold px-2">{stepperVal}</span>
           <button
             type="button"
             onClick={() => setStepperVal((v) => Math.min(10, v + 1))}
             aria-label="Increase"
-            className="ec-btn ec-sm"
+            className="ec-btn ec-icon-btn ec-sm"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -105,12 +144,8 @@ export function EclipseShowcase() {
       </div>
 
       {/* Slider & Progress */}
-      <div className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs font-semibold">
-            <span>Tactile Slider &amp; Progress</span>
-            <span className="font-mono-tabular">{sliderVal}%</span>
-          </div>
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-3">
           <input
             type="range"
             min={0}
@@ -119,33 +154,30 @@ export function EclipseShowcase() {
             onChange={(e) => setSliderVal(Number(e.target.value))}
             className="w-full"
           />
+          <span className="font-mono-tabular text-xs w-10 text-right">{sliderVal}%</span>
         </div>
         <div className="ec-progress" role="progressbar" aria-valuenow={sliderVal} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${sliderVal}%` }} />
         </div>
       </div>
 
-      {/* Switch & Alert */}
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold">Glass Switch</span>
-        <SpringSwitch checked={switchA} ariaLabel="Glass Switch" onChange={setSwitchA} />
-      </div>
-
       {showAlert && (
         <div className="ec-alert" role="status">
-          <span>Circular View Transition theme reveal is enabled for Light/Dark toggles.</span>
+          <span className="inline-flex items-center gap-2">
+            <Check className="w-4 h-4" style={{ color: "var(--ec-ok)" }} />
+            <span>Update available — circular View Transition theme reveal active.</span>
+          </span>
           <button type="button" onClick={() => setShowAlert(false)} className="ec-btn ec-sm ec-ghost">
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Accordion */}
-      <div className="ec-accordion space-y-2">
+      <div className="ec-accordion">
         <details>
-          <summary>How Eclipse UI applies across RAGNAROK</summary>
+          <summary>Eclipse UI tokens &amp; surfaces</summary>
           <p className="text-xs text-[var(--muted)] leading-relaxed">
-            Selecting Eclipse UI updates buttons, cards, glass panels, inputs, navigation bars, and theme transitions across every page and game lobby while keeping your saved data intact.
+            Uses Eclipse dark (#0e0e0f / #1b1a1b) and light (#f4f1ec / #faf8f5) surfaces, metallic champagne/obsidian primary pills, smoked/pearlescent glass buttons with polish sweep, and recessed fields.
           </p>
         </details>
       </div>
