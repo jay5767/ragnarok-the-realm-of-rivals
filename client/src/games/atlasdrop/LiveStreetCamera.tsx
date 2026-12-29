@@ -5,6 +5,7 @@ interface LiveStreetCameraProps {
   lat: number;
   lng: number;
   round: number;
+  className?: string;
 }
 
 interface ReconPhoto {
@@ -13,7 +14,7 @@ interface ReconPhoto {
 
 const GOOGLE_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() || "";
 
-export function LiveStreetCamera({ lat, lng, round }: LiveStreetCameraProps) {
+export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreetCameraProps) {
   const [photos, setPhotos] = useState<ReconPhoto[]>([]);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [loading, setLoading] = useState(!GOOGLE_MAPS_KEY);
@@ -90,7 +91,7 @@ export function LiveStreetCamera({ lat, lng, round }: LiveStreetCameraProps) {
       GOOGLE_MAPS_KEY
     )}&fov=100&language=en&r=${reloadNonce}`;
     return (
-      <div className="relative w-full h-[360px] sm:h-[460px] lg:h-[520px] rounded-2xl overflow-hidden border border-[var(--border)] bg-[#0b0c10]">
+      <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>
         <iframe
           key={`${lat}-${lng}-${reloadNonce}`}
           title="Atlas Drop 360 Street View Camera"
@@ -124,7 +125,7 @@ export function LiveStreetCamera({ lat, lng, round }: LiveStreetCameraProps) {
 
   return (
     <div
-      className="relative w-full h-[340px] sm:h-[440px] lg:h-[500px] rounded-2xl overflow-hidden border border-[var(--border)] bg-[#0d0e12] select-none touch-none cursor-grab active:cursor-grabbing"
+      className={`relative w-full h-full overflow-hidden bg-[#0d0e12] select-none touch-none cursor-grab active:cursor-grabbing ${className}`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

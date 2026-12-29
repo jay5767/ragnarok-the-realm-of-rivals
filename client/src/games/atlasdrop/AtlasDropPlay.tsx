@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Compass, Heart, MapPin, Mountain, Navigation, Sparkles, Timer, Trophy } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  Heart,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Navigation,
+  Sparkles,
+  Timer,
+  Trophy,
+} from "lucide-react";
 import type { GamePlayProps } from "../../registry/GameRegistry";
 import { WorldGeoMap, type GeoPinMarker } from "../geo/WorldGeoMap";
 import { LiveStreetCamera } from "./LiveStreetCamera";
@@ -75,6 +87,8 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [submitting, setSubmitting] = useState(false);
   const [shakeLock, setShakeLock] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
+  const [telemetryOpen, setTelemetryOpen] = useState(false);
   const lastRoundRef = useRef<number>(0);
 
   useEffect(() => {
@@ -87,6 +101,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
     if (view.round !== lastRoundRef.current) {
       lastRoundRef.current = view.round;
       setDraftPin(null);
+      setMapExpanded(false);
     }
   }, [view]);
 
@@ -110,7 +125,6 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const isLocked = Boolean(view.myGuess);
   const myHp = view.hp[room.selfId] ?? 5000;
   const isEliminated = view.mode === "hp_duel" && room.players.length > 1 && myHp <= 0;
-
   const deadline = view.phase === "GUESSING" ? view.roundDeadline : (view.revealDeadline ?? nowMs);
   const secsLeft = Math.max(0, Math.ceil((deadline - nowMs) / 1000));
   const myRevealEntry = view.lastReveal?.guesses.find((g) => g.playerId === room.selfId);
@@ -131,182 +145,25 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   };
 
   return (
-    <div className="ctp-container py-5 space-y-5">
+    <div className="ctp-container py-3 space-y-4">
       <Confetti active={highPrecision} />
 
-      {/* Top Kinetic Header Bar */}
-      <div className="kn-aurora rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5 relative z-10">
-          <div className="flex items-center gap-2">
-            <span
-              className="kn-chromatic text-lg font-extrabold tracking-tight kn-shimmer-text"
-              data-text="ATLAS DROP"
-            >
-              ATLAS DROP
-            </span>
-            <span className="text-[11px] font-mono-tabular px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/35">
-              Round {view.round}/{view.totalRounds}
-            </span>
-            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
-              {view.mode === "hp_duel" ? "HP Duel" : "Classic Points"}
-            </span>
-          </div>
-          <p className="text-xs text-[var(--muted)]">
-            {view.phase === "GUESSING"
-              ? `${view.lockedPlayerIds.length}/${room.players.length} pins locked`
-              : "Target revealed — geodesic distances calculated"}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 relative z-10">
-          <div className="kn-glow-pulse rounded-full px-3.5 py-1.5 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 bg-[#141417]">
-            <Timer className="w-3.5 h-3.5" />
-            <span>{secsLeft}s</span>
-          </div>
-          {view.mode === "hp_duel" ? (
-            <div className="rounded-full px-3.5 py-1.5 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border border-rose-500/40 bg-rose-500/15 text-rose-300">
-              <Heart className="w-3.5 h-3.5" />
-              <span>{myHp} HP</span>
-            </div>
-          ) : (
-            <div className="rounded-full px-3.5 py-1.5 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-              <Trophy className="w-3.5 h-3.5" />
-              <span>{view.scores[room.selfId] ?? 0} pts</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Live 360 / Ground Recon Camera */}
-      <LiveStreetCamera
-        lat={view.cameraCoords.lat}
-        lng={view.cameraCoords.lng}
-        round={view.round}
-      />
-
-      {/* Telemetry & Clues Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div className="lg:col-span-4 space-y-3">
-          <div className="kn-card-lift rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className="kn-glitch text-xs font-mono-tabular uppercase tracking-wider text-amber-400 font-bold"
-                data-text="Field Telemetry"
-              >
-                Field Telemetry
-              </span>
-              <span className="text-[11px] font-mono-tabular text-[var(--muted)]">
-                {view.telemetry.hemisphere}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5">
-                <span className="text-[10px] uppercase tracking-wider text-[var(--muted)] flex items-center gap-1">
-                  <Compass className="w-3 h-3 text-amber-400" /> Biome
-                </span>
-                <p className="font-semibold mt-0.5 leading-snug">{view.telemetry.biome}</p>
-              </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5">
-                <span className="text-[10px] uppercase tracking-wider text-[var(--muted)] flex items-center gap-1">
-                  <Mountain className="w-3 h-3 text-sky-400" /> Elevation
-                </span>
-                <p className="font-mono-tabular font-semibold mt-0.5">{view.telemetry.elevationM} m</p>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-xs leading-relaxed">
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 block mb-1">
-                  Visual Recon
-                </span>
-                <p>{view.telemetry.clue1}</p>
-              </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block mb-1">
-                  Cultural &amp; Terrain Signal
-                </span>
-                <p>{view.telemetry.clue2}</p>
-              </div>
-            </div>
-
-            {view.telemetry.hint ? (
-              <div className="kn-stagger-in rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-                <span className="font-bold text-amber-300">Hint: </span>
-                <span>{view.telemetry.hint}</span>
-              </div>
-            ) : (
-              view.phase === "GUESSING" &&
-              view.allowHint &&
-              !isLocked &&
-              !isEliminated && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("tap");
-                    void sendAction("reveal_hint");
-                  }}
-                  className="kn-btn-beam w-full"
-                >
-                  <span className="w-full justify-center">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Reveal Region Hint (-400 pts)</span>
-                  </span>
-                </button>
-              )
-            )}
-          </div>
-
-          {/* Live Standings / HP Bars */}
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-              Explorers ({room.players.length})
-            </h3>
-            <div className="space-y-2">
-              {room.players.map((p) => {
-                const locked = view.lockedPlayerIds.includes(p.id);
-                const hp = view.hp[p.id] ?? 5000;
-                const score = view.scores[p.id] ?? 0;
-                const pct = view.mode === "hp_duel" ? Math.max(0, Math.min(100, (hp / 5000) * 100)) : 100;
-                return (
-                  <div key={p.id} className="space-y-1 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold truncate">
-                        {p.nickname}
-                        {p.id === room.selfId ? " (You)" : ""}
-                      </span>
-                      <span className="font-mono-tabular text-[11px] text-[var(--muted)]">
-                        {view.mode === "hp_duel" ? `${hp} HP` : `${score} pts`}
-                        {view.phase === "GUESSING" && locked ? " · Locked" : ""}
-                      </span>
-                    </div>
-                    {view.mode === "hp_duel" && (
-                      <div className="h-1.5 rounded-full bg-[var(--bg)] overflow-hidden border border-[var(--border)]">
-                        <div
-                          className="kn-elastic-bar h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Interactive Atlas + Action Controls */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-3">
+      {/* Full-Bleed Immersive Camera & Floating HUD Stage */}
+      <div className="relative w-full h-[calc(100vh-170px)] min-h-[540px] max-h-[780px] rounded-2xl overflow-hidden border border-[var(--border)] bg-[#0b0c10] shadow-2xl">
+        {/* Live Camera (when guessing) or Full Reveal Map (when ROUND_REVEAL) */}
+        {view.phase === "GUESSING" ? (
+          <LiveStreetCamera
+            lat={view.cameraCoords.lat}
+            lng={view.cameraCoords.lng}
+            round={view.round}
+          />
+        ) : (
+          <div className="w-full h-full bg-[#0e0e10] p-3">
             <WorldGeoMap
-              interactive={view.phase === "GUESSING" && !isLocked && !isEliminated}
-              selectedPin={view.myGuess ?? draftPin}
-              onSelectPin={(coords) => {
-                playSound("tap");
-                setDraftPin(coords);
-              }}
+              interactive={false}
+              selectedPin={view.myGuess}
               targetPin={
-                view.phase === "ROUND_REVEAL" && view.lastReveal
+                view.lastReveal
                   ? {
                       lat: view.lastReveal.target.lat,
                       lng: view.lastReveal.target.lng,
@@ -315,107 +172,209 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
                   : null
               }
               revealPins={revealPins}
-              heightClass="h-[320px] sm:h-[410px]"
+              heightClass="h-full"
             />
+          </div>
+        )}
 
-            {view.phase === "GUESSING" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="text-xs text-[var(--muted)] inline-flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-amber-400" />
-                  {isEliminated ? (
-                    <span>You were eliminated — watching remaining explorers.</span>
-                  ) : isLocked ? (
-                    <span className="text-emerald-400 font-semibold">
-                      Pin locked! Waiting for other explorers...
-                    </span>
-                  ) : draftPin ? (
-                    <span className="font-mono-tabular">
-                      Pin: {draftPin.lat.toFixed(2)}°, {draftPin.lng.toFixed(2)}°
-                    </span>
-                  ) : (
-                    <span>Click or tap the map to place your pin</span>
-                  )}
+        {/* Top-Left Floating HUD */}
+        <div className="absolute top-12 left-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
+          <div className="pointer-events-auto rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3.5 py-1.5 flex items-center gap-2.5 shadow-lg">
+            <span
+              className="kn-chromatic text-xs font-extrabold tracking-wide kn-shimmer-text"
+              data-text="ATLAS DROP"
+            >
+              ATLAS DROP
+            </span>
+            <span className="text-[11px] font-mono-tabular text-amber-300 font-bold">
+              R{view.round}/{view.totalRounds}
+            </span>
+          </div>
+
+          <div className="kn-glow-pulse pointer-events-auto rounded-full px-3 py-1 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 bg-black/80">
+            <Timer className="w-3.5 h-3.5" />
+            <span>{secsLeft}s</span>
+          </div>
+
+          {view.mode === "hp_duel" ? (
+            <div className="pointer-events-auto rounded-full px-3 py-1 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border border-rose-500/45 bg-black/75 text-rose-300">
+              <Heart className="w-3.5 h-3.5" />
+              <span>{myHp} HP</span>
+            </div>
+          ) : (
+            <div className="pointer-events-auto rounded-full px-3 py-1 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border border-emerald-500/45 bg-black/75 text-emerald-300">
+              <Trophy className="w-3.5 h-3.5" />
+              <span>{view.scores[room.selfId] ?? 0} pts</span>
+            </div>
+          )}
+        </div>
+
+        {/* Top-Right Telemetry & Hint Drawer (Guessing) */}
+        {view.phase === "GUESSING" && (
+          <div className="absolute top-12 right-3 z-20 flex flex-col items-end gap-2 max-w-[300px]">
+            <button
+              type="button"
+              onClick={() => setTelemetryOpen((o) => !o)}
+              className="kn-btn-glass rounded-full px-3.5 py-1.5 text-xs font-bold text-white inline-flex items-center gap-1.5"
+            >
+              <Compass className="w-3.5 h-3.5 text-amber-400" />
+              <span>Field Clues</span>
+              {telemetryOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+
+            {telemetryOpen && (
+              <div className="kn-stagger-in kn-aurora rounded-2xl border border-white/15 bg-[#121318]/92 backdrop-blur-xl p-3.5 space-y-2.5 text-xs text-white shadow-2xl w-full">
+                <div className="flex items-center justify-between text-[10px] font-mono-tabular text-amber-300 uppercase tracking-wider relative z-10">
+                  <span>{view.telemetry.biome}</span>
+                  <span>{view.telemetry.elevationM}m</span>
                 </div>
-
-                {!isLocked && !isEliminated && (
-                  <button
-                    type="button"
-                    onClick={() => void handleLock()}
-                    disabled={submitting}
-                    className={`kn-btn-push kn-btn-squish ${shakeLock ? "kn-shake" : ""}`}
-                  >
-                    <Navigation className="w-4 h-4" />
-                    <span>{submitting ? "Locking..." : "Lock In Pin"}</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {view.phase === "ROUND_REVEAL" && view.lastReveal && (
-              <div className="space-y-4 pt-2 border-t border-[var(--border)]">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-amber-400 font-bold">
-                      Target Location
-                    </div>
-                    <h3 className="text-lg font-extrabold">
-                      <SplitRevealText
-                        text={`${view.lastReveal.target.name} · ${view.lastReveal.target.country}`}
-                      />
-                    </h3>
+                <p className="text-[11px] leading-relaxed text-white/90 relative z-10">{view.telemetry.clue1}</p>
+                <p className="text-[11px] leading-relaxed text-white/75 relative z-10">{view.telemetry.clue2}</p>
+                {view.telemetry.hint ? (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/15 p-2 text-[11px] text-amber-200 relative z-10">
+                    <strong>Hint:</strong> {view.telemetry.hint}
                   </div>
-
-                  {isHost && (
+                ) : (
+                  view.allowHint &&
+                  !isLocked &&
+                  !isEliminated && (
                     <button
                       type="button"
                       onClick={() => {
                         playSound("tap");
-                        void sendAction("next_round");
+                        void sendAction("reveal_hint");
                       }}
-                      className="kn-btn-shine"
+                      className="kn-btn-beam w-full relative z-10"
                     >
-                      <span>{view.round >= view.totalRounds ? "Finish Match" : "Next Round"}</span>
+                      <span className="w-full justify-center !py-1.5 !text-[11px]">
+                        <Sparkles className="w-3 h-3 text-amber-400" />
+                        <span>Reveal Hint (-400 pts)</span>
+                      </span>
                     </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {view.lastReveal.guesses.map((g, idx) => (
-                    <div
-                      key={g.playerId}
-                      className={`kn-stagger-in kn-card-lift rounded-xl border p-3 flex items-center justify-between gap-3 ${
-                        g.playerId === room.selfId
-                          ? "border-amber-500/50 bg-amber-500/10"
-                          : "border-[var(--border)] bg-[var(--bg)]"
-                      }`}
-                      style={{ animationDelay: `${idx * 75}ms` }}
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">
-                          #{idx + 1} {g.nickname}
-                        </div>
-                        <div className="text-[11px] font-mono-tabular text-[var(--muted)]">
-                          {g.distanceKm.toLocaleString()} km away
-                          {g.hintPenalty > 0 ? ` (-${g.hintPenalty} hint)` : ""}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-mono-tabular font-extrabold text-emerald-400">
-                          +{g.finalScore}
-                        </div>
-                        {g.damageTaken > 0 && (
-                          <div className="text-[11px] font-mono-tabular text-rose-400">
-                            -{g.damageTaken} HP
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                  )
+                )}
               </div>
             )}
           </div>
-        </div>
+        )}
+
+        {/* Bottom-Right Floating Expandable Minimap + Lock Pin (Guessing) */}
+        {view.phase === "GUESSING" && (
+          <div
+            className={`absolute bottom-3 right-3 z-20 rounded-2xl border border-white/20 bg-[#121318]/92 backdrop-blur-xl p-2.5 shadow-2xl transition-all duration-300 ${
+              mapExpanded
+                ? "w-[calc(100%-24px)] sm:w-[520px]"
+                : "w-[260px] sm:w-[320px]"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
+              <span className="text-[11px] font-semibold text-white/85 inline-flex items-center gap-1">
+                <MapPin className="w-3 h-3 text-amber-400" />
+                {isLocked
+                  ? "Pin Locked"
+                  : draftPin
+                    ? `${draftPin.lat.toFixed(1)}°, ${draftPin.lng.toFixed(1)}°`
+                    : "Drop Pin on Atlas"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMapExpanded((e) => !e)}
+                aria-label={mapExpanded ? "Shrink map" : "Expand map"}
+                className="p-1 rounded-lg text-white/75 hover:text-white hover:bg-white/10"
+              >
+                {mapExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            <WorldGeoMap
+              interactive={!isLocked && !isEliminated}
+              selectedPin={view.myGuess ?? draftPin}
+              onSelectPin={(coords) => {
+                playSound("tap");
+                setDraftPin(coords);
+              }}
+              heightClass={mapExpanded ? "h-[240px] sm:h-[310px]" : "h-[145px] sm:h-[175px]"}
+            />
+
+            {!isLocked && !isEliminated && (
+              <button
+                type="button"
+                onClick={() => void handleLock()}
+                disabled={submitting}
+                className={`kn-btn-push kn-btn-squish w-full mt-2 !min-h-[38px] !py-1.5 !text-xs ${
+                  shakeLock ? "kn-shake" : ""
+                }`}
+              >
+                <Navigation className="w-3.5 h-3.5" />
+                <span>{submitting ? "Locking..." : "Guess / Lock In Pin"}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Bottom Floating Round Reveal Overlay */}
+        {view.phase === "ROUND_REVEAL" && view.lastReveal && (
+          <div className="absolute bottom-3 left-3 right-3 z-20 rounded-2xl border border-white/20 bg-[#121318]/92 backdrop-blur-xl p-4 text-white shadow-2xl space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-amber-400 font-bold">
+                  Target Location
+                </div>
+                <h3 className="text-base sm:text-lg font-extrabold">
+                  <SplitRevealText
+                    text={`${view.lastReveal.target.name} · ${view.lastReveal.target.country}`}
+                  />
+                </h3>
+              </div>
+
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound("tap");
+                    void sendAction("next_round");
+                  }}
+                  className="kn-btn-shine !min-h-[38px] !py-1.5 !px-4 !text-xs"
+                >
+                  <span>{view.round >= view.totalRounds ? "Finish Match" : "Next Round"}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {view.lastReveal.guesses.map((g, idx) => (
+                <div
+                  key={g.playerId}
+                  className={`kn-stagger-in rounded-xl border p-2.5 flex items-center justify-between gap-2 ${
+                    g.playerId === room.selfId
+                      ? "border-amber-500/60 bg-amber-500/15"
+                      : "border-white/15 bg-white/5"
+                  }`}
+                  style={{ animationDelay: `${idx * 75}ms` }}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold truncate">
+                      #{idx + 1} {g.nickname}
+                    </div>
+                    <div className="text-[10px] font-mono-tabular text-white/65">
+                      {g.distanceKm.toLocaleString()} km
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-mono-tabular font-extrabold text-emerald-400">
+                      +{g.finalScore}
+                    </div>
+                    {g.damageTaken > 0 && (
+                      <div className="text-[10px] font-mono-tabular text-rose-400">
+                        -{g.damageTaken} HP
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
