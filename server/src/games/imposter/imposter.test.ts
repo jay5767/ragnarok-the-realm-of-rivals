@@ -266,14 +266,14 @@ describe("Imposter server module", () => {
     expect(res.state.roundWinReason).toMatch(/voided/i);
   });
 
-  it("stops after 1 clue pass and goes directly to asking host to start voting with 1-round finish", () => {
+  it("defaults to 2 clue passes, supports 1-pass config, and allows early unanimous vote during CLUES", () => {
     const players = makePlayers(3);
-    expect(imposterServerModule.defaultSettings.cluePasses).toBe(1);
+    expect(imposterServerModule.defaultSettings.cluePasses).toBe(2);
     expect(imposterServerModule.defaultSettings.discussionTimerSec).toBe(120);
 
     let state = imposterServerModule.initGame(
       players,
-      { ...imposterServerModule.defaultSettings, rounds: 1, discussionTimerSec: 0 },
+      { ...imposterServerModule.defaultSettings, cluePasses: 1, rounds: 1, discussionTimerSec: 0 },
       1000
     );
     state = {

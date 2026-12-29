@@ -185,7 +185,7 @@ function buildImposterMeta(): GameMeta {
       imposterCount: 1,
       imposterClueMode: "category",
       clueStyle: "one_word",
-      cluePasses: 1,
+      cluePasses: 2,
       clueTimerSec: 60,
       discussionTimerSec: 120,
       rounds: 2,
@@ -257,8 +257,9 @@ function buildImposterMeta(): GameMeta {
       },
       {
         key: "cluePasses",
-        label: "Clue Passes",
+        label: "Clue Rounds",
         type: "select",
+        description: "How many times everyone gives a clue around the table before discussion & voting.",
         options: [
           { value: "1", label: "1" },
           { value: "2", label: "2" },
@@ -1036,7 +1037,9 @@ export const imposterServerModule: ServerGameModule<ImposterState, ImposterSetti
     }
 
     if (eventType === "ready_to_vote") {
-      if (state.phase !== "DISCUSSION" || !isAlive) return { state, changed: false };
+      if ((state.phase !== "DISCUSSION" && state.phase !== "CLUES") || !isAlive) {
+        return { state, changed: false };
+      }
       const already = state.readyToVoteIds.includes(playerId);
       const nextReady = already
         ? state.readyToVoteIds.filter((id) => id !== playerId)

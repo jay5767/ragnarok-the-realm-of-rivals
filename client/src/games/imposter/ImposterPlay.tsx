@@ -645,6 +645,25 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
 
         {view.phase === "CLUES" && (
           <div className="space-y-6">
+            {view.isAlive && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+                <span className="text-xs text-[var(--muted)]">
+                  Spot the imposter already? If everyone agrees, jump straight to voting.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => sendAction("ready_to_vote")}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors shrink-0 ${
+                    view.readyToVoteIds.includes(room.selfId)
+                      ? "border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                      : "border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:border-indigo-500/60"
+                  }`}
+                >
+                  {view.readyToVoteIds.includes(room.selfId) ? "✓ Ready to Vote" : "Agree to Vote"} (
+                  {view.readyToVoteIds.length}/{view.aliveIds.length})
+                </button>
+              </div>
+            )}
             {/* Active Detective Spotlight */}
             <div className="ctp-card border-indigo-500/30 space-y-3">
               {view.voiceMode ? (
