@@ -448,3 +448,68 @@ html[data-ui-style="eclipse"] .switch .thumb {
   margin-bottom: 0.4rem;
   color: var(--ec-accent);
 }
+
+/* Tabs, Breadcrumbs, Tables, Dialogs & Modals under Eclipse UI */
+html[data-ui-style="eclipse"] [role="tablist"],
+.ec-tabs [role="tablist"] {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 100rem;
+  background: var(--ec-field);
+  border: 1px solid var(--ec-line);
+  box-shadow: var(--ec-recess);
+  gap: 2px;
+}
+
+html[data-ui-style="eclipse"] [role="tab"],
+.ec-tabs [role="tab"] {
+  padding: 0.45rem 1rem;
+  border-radius: 100rem;
+  font-size: 0.84rem;
+  font-weight: 550;
+  color: var(--ec-soft);
+  transition: color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+html[data-ui-style="eclipse"] [role="tab"][aria-selected="true"],
+.ec-tabs [role="tab"][aria-selected="true"] {
+  background: var(--ec-glass);
+  color: var(--ec-text);
+  box-shadow: var(--ec-gloss);
+}
+
+html[data-ui-style="eclipse"] table {
+  border-collapse: collapse;
+}
+html[data-ui-style="eclipse"] th {
+  color: var(--ec-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--ec-line);
+}
+html[data-ui-style="eclipse"] td {
+  border-bottom: 1px solid var(--ec-line);
+}
+html[data-ui-style="eclipse"] tbody tr:hover {
+  background: var(--ec-wash);
+}
+
+html[data-ui-style="eclipse"] dialog,
+html[data-ui-style="eclipse"] [role="dialog"] {
+  background: var(--ec-pop) !important;
+  color: var(--ec-text) !important;
+  border: 1px solid var(--ec-border) !important;
+  border-radius: 1.25rem !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+.ec-breadcrumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--ec-muted);
+}
+.ec-breadcrumbs [aria-current="page"] {
+  color: var(--ec-text);
+  font-weight: 600;
+}
