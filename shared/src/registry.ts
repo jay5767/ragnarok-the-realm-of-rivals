@@ -273,8 +273,9 @@ export const PLANNED_GAME_CATALOG: GameMeta[] = [
       summary:
         "Identify each 4:3 national flag before time runs out. Consecutive correct answers build a streak multiplier up to ×3 plus speed bonuses!",
       steps: [
-        "On Easy, Medium, and Hard tiers, tap one of 4 country names (or keys 1–4) to lock your answer immediately. Expert rounds require typing the country name (aliases like USA, UK, UAE accepted).",
-        "Wrong answers or timeouts reset your streak to 0. Easy & Medium never mix near-identical flags; Hard mixes deliberate lookalikes (e.g. Chad vs Romania, Monaco vs Indonesia).",
+        "Pick the room Difficulty (Easy, Medium, Hard Lookalikes, Expert, or Progressive Ramp) before starting.",
+        "Tap one of 4 country options (or press keys 1–4) before time runs out to lock your answer.",
+        "Wrong answers or timeouts reset your streak to 0. Hard & Expert mix lookalikes (e.g. Chad vs Romania, Monaco vs Indonesia).",
         "Scoring: 100 × streak multiplier (×1 for 1–2, ×1.5 for 3–4, ×2 for 5–9, ×3 for 10+) plus up to +20 speed bonus!",
       ],
     },

@@ -29,6 +29,7 @@ export interface AtlasDropSettings {
   timePerRound: number;
   difficulty: "easy" | "medium" | "hard" | "mixed";
   allowHint: boolean;
+  onlyMovable?: boolean;
   countryFilter?: string;
 }
 
@@ -91,6 +92,7 @@ export const atlasDropSettingsSchema = z.object({
   timePerRound: z.coerce.number().int().min(15).max(180),
   difficulty: z.enum(["easy", "medium", "hard", "mixed"]),
   allowHint: z.boolean(),
+  onlyMovable: z.boolean().optional(),
   countryFilter: z.string().max(64).optional(),
 });
 
@@ -102,6 +104,7 @@ const DEFAULT_SETTINGS: AtlasDropSettings = {
   timePerRound: 42,
   difficulty: "mixed",
   allowHint: true,
+  onlyMovable: true,
 };
 
 export const ATLAS_DROP_META: GameMeta = {
@@ -192,6 +195,12 @@ export const ATLAS_DROP_META: GameMeta = {
       label: "Allow Continent Hint (-500 pts)",
       type: "boolean",
     },
+    {
+      key: "onlyMovable",
+      label: "Movable Street View Roads Only",
+      type: "boolean",
+      description: "Use only drivable roads by default; turn off to include static trekkers & photospheres.",
+    },
   ],
 };
 
@@ -262,19 +271,23 @@ function buildDeck(
   difficulty: AtlasDropSettings["difficulty"],
   region: AtlasRegion,
   count: number,
-  countryFilter?: string
+  countryFilter?: string,
+  onlyMovable = true
 ): AtlasLocation[] {
-  let regionalPool = ATLAS_LOCATIONS;
+  const source = onlyMovable
+    ? ATLAS_LOCATIONS.filter((l) => l.movable)
+    : ATLAS_LOCATIONS;
+  let regionalPool = source.length > 0 ? source : ATLAS_LOCATIONS;
   if (countryFilter && countryFilter.trim()) {
-    const byCountry = ATLAS_LOCATIONS.filter(
+    const byCountry = regionalPool.filter(
       (l) => l.country.toLowerCase() === countryFilter.trim().toLowerCase()
     );
     if (byCountry.length > 0) regionalPool = byCountry;
   } else {
     const continent = REGION_TO_CONTINENT[region];
     const byRegion = continent
-      ? ATLAS_LOCATIONS.filter((l) => l.continent === continent)
-      : ATLAS_LOCATIONS;
+      ? regionalPool.filter((l) => l.continent === continent)
+      : regionalPool;
     if (byRegion.length > 0) regionalPool = byRegion;
   }
   const filtered =
@@ -499,7 +512,8 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       settings.difficulty,
       settings.region,
       settings.rounds,
-      settings.countryFilter
+      settings.countryFilter,
+      settings.onlyMovable !== false
     );
     const scores: Record<string, number> = {};
     const roundScores: Record<string, number[]> = {};
@@ -619,6 +633,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
         ...(raw.moveMode !== undefined ? { moveMode: raw.moveMode } : {}),
         ...(raw.timePerRound !== undefined ? { timePerRound: raw.timePerRound } : {}),
         ...(raw.difficulty !== undefined ? { difficulty: raw.difficulty } : {}),
+        ...(raw.onlyMovable !== undefined ? { onlyMovable: raw.onlyMovable } : {}),
         ...(raw.countryFilter !== undefined ? { countryFilter: raw.countryFilter || undefined } : {}),
       });
       if (!merged.success) {
@@ -629,7 +644,8 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
         nextSettings.difficulty,
         nextSettings.region,
         nextSettings.rounds,
-        nextSettings.countryFilter
+        nextSettings.countryFilter,
+        nextSettings.onlyMovable !== false
       );
       const resetScores: Record<string, number> = {};
       const resetRoundScores: Record<string, number[]> = {};
@@ -690,6 +706,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       region: state.settings.region,
       countryFilter: state.settings.countryFilter ?? null,
       moveMode: state.settings.moveMode,
+      onlyMovable: state.settings.onlyMovable !== false,
       difficulty: state.settings.difficulty,
       phase: state.phase,
       round: state.round,

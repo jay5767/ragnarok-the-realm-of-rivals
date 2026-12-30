@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Check,
@@ -76,7 +76,7 @@ const TIER_META: Record<RoundTier, { label: string; style: string }> = {
     style: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/35",
   },
   expert: {
-    label: "Expert · Typed",
+    label: "Expert · Lookalikes",
     style: "bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/35",
   },
 };
@@ -108,7 +108,6 @@ export function FlagPlay({ room, sendAction }: GamePlayProps) {
   const game = (room.gameView as FlagView | null | undefined) ?? null;
 
   const [howToOpen, setHowToOpen] = useState(false);
-  const [typedGuess, setTypedGuess] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const self = room.players.find((p) => p.id === room.selfId);
@@ -119,7 +118,6 @@ export function FlagPlay({ room, sendAction }: GamePlayProps) {
     PLANNED_GAME_CATALOG.find((g) => g.id === "flag-frenzy")!;
 
   useEffect(() => {
-    setTypedGuess("");
     setErrorMsg(null);
   }, [game?.flagNumber, game?.phase]);
 
@@ -139,23 +137,9 @@ export function FlagPlay({ room, sendAction }: GamePlayProps) {
     [game, isSpectator, sendAction]
   );
 
-  const handleTypedSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!game || game.phase !== "GUESS" || isSpectator || game.mySubmission) return;
-    const cleaned = typedGuess.trim();
-    if (!cleaned) return;
-    setErrorMsg(null);
-    const res = await sendAction("submit_typed", { text: cleaned });
-    if (!res.ok) {
-      setErrorMsg(res.error ?? "Submission failed.");
-    } else {
-      setTypedGuess("");
-    }
-  };
-
   // Keyboard shortcuts 1-4 in multiple choice mode (skipped while typing in chat)
   useEffect(() => {
-    if (!game || game.phase !== "GUESS" || game.answerMode !== "multiple_choice" || isSpectator) {
+    if (!game || game.phase !== "GUESS" || isSpectator) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -324,8 +308,8 @@ export function FlagPlay({ room, sendAction }: GamePlayProps) {
                 )}
               </div>
 
-              {/* Multiple Choice Grid */}
-              {game.answerMode === "multiple_choice" && game.options && (
+              {/* Multiple Choice Grid (Always 4 Options, Zero Typing) */}
+              {game.options && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {game.options.map((countryName, idx) => {
                     const isReveal = game.phase === "REVEAL" && game.reveal;
@@ -383,34 +367,6 @@ export function FlagPlay({ room, sendAction }: GamePlayProps) {
                     );
                   })}
                 </div>
-              )}
-
-              {/* Expert Typed Mode Input */}
-              {game.answerMode === "typed" && game.phase === "GUESS" && !isSpectator && !game.mySubmission && (
-                <form onSubmit={handleTypedSubmit} className="ctp-card space-y-3">
-                  <label htmlFor="flag-typed-input" className="block text-xs font-mono-tabular text-[var(--muted)]">
-                    Type the country name (e.g. USA, UK, Ivory Coast)
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      id="flag-typed-input"
-                      type="text"
-                      value={typedGuess}
-                      onChange={(e) => setTypedGuess(e.target.value)}
-                      placeholder="Country name..."
-                      autoComplete="off"
-                      autoFocus
-                      className="ctp-input flex-1 text-base font-medium"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!typedGuess.trim()}
-                      className="ctp-btn-primary sm:w-36 shrink-0 disabled:opacity-45"
-                    >
-                      Lock In
-                    </button>
-                  </div>
-                </form>
               )}
 
               {/* Feedback & Host Advance */}

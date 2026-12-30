@@ -92,6 +92,7 @@ export function AtlasDropLobby({
   const rounds = Number(room.settings.rounds ?? 5);
   const timePerRound = Number(room.settings.timePerRound ?? 42);
   const allowHint = room.settings.allowHint !== false;
+  const onlyMovable = room.settings.onlyMovable !== false;
   const inviteUrl = `${window.location.origin}/r/${room.code}`;
 
   const handleCopy = async (value: string, type: "code" | "link") => {
@@ -431,6 +432,31 @@ export function AtlasDropLobby({
                 <div className="mt-0.5 text-xs font-bold text-white">
                   {allowHint ? "On (-500 pts)" : "Off"}
                 </div>
+              </button>
+            </div>
+
+            {/* Movable Roads Toggle (Movable Only Default) */}
+            <div className="relative z-10 flex items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs">
+              <span className="text-white/80 font-semibold">
+                Street Coverage:{" "}
+                <strong className="text-[#4ade80]">
+                  {onlyMovable ? "Movable Roads Only" : "Include Static Trekkers"}
+                </strong>
+              </span>
+              <button
+                type="button"
+                disabled={!isHost}
+                onClick={() => {
+                  playSound("tap");
+                  void onUpdateSettings({ onlyMovable: !onlyMovable });
+                }}
+                className={`kn-btn-squish rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                  onlyMovable
+                    ? "bg-[#1d5e2a] border-[#4ade80]/60 text-white"
+                    : "bg-amber-500/20 border-amber-400/50 text-amber-200"
+                }`}
+              >
+                {onlyMovable ? "Movable Only" : "Static + Movable"}
               </button>
             </div>
 

@@ -200,20 +200,19 @@ export function selectFlagDeck(settings: FlagSettings): PreparedFlagRound[] {
   }
 
   return deckSpecs.slice(0, count).map(({ country, tier }) => {
-    const answerMode = tier === "expert" ? "typed" : "multiple_choice";
+    const answerMode = "multiple_choice" as const;
     const timeSec = settings.useTierDefaultTimers
       ? TIER_DEFAULT_TIME[tier]
       : settings.timePerFlag;
-    const mc =
-      answerMode === "multiple_choice" ? buildFlagDistractors(country, tier, all) : null;
+    const mc = buildFlagDistractors(country, tier, all);
 
     return {
       country,
       roundTier: tier,
       answerMode,
       timeSec,
-      options: mc ? mc.options : null,
-      correctOptionIndex: mc ? mc.correctIndex : null,
+      options: mc.options,
+      correctOptionIndex: mc.correctIndex,
     };
   });
 }

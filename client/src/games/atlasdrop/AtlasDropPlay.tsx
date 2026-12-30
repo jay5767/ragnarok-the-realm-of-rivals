@@ -55,6 +55,7 @@ interface AtlasDropView {
   region?: AtlasRegion;
   countryFilter?: string | null;
   moveMode?: AtlasMoveMode;
+  onlyMovable?: boolean;
   difficulty?: "easy" | "medium" | "hard" | "mixed";
   phase: "GUESSING" | "ROUND_REVEAL";
   round: number;
@@ -232,6 +233,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const [mapHovered, setMapHovered] = useState(false);
   const [mapPinned, setMapPinned] = useState(false);
   const [mapMaximized, setMapMaximized] = useState(false);
+  const [mapDragging, setMapDragging] = useState(false);
   const [mapRestoreNonce, setMapRestoreNonce] = useState(0);
 
   // Controls & modals
@@ -440,7 +442,13 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   };
 
   const applyMapConfig = (
-    patch: Partial<{ mode: AtlasMode; region: AtlasRegion; moveMode: AtlasMoveMode; timePerRound: number }>
+    patch: Partial<{
+      mode: AtlasMode;
+      region: AtlasRegion;
+      moveMode: AtlasMoveMode;
+      onlyMovable: boolean;
+      timePerRound: number;
+    }>
   ) => {
     if (!isHost && room.players.length > 1) return;
     playSound("tap");
@@ -789,9 +797,11 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         onMouseEnter={() => setMapHovered(true)}
-        onMouseLeave={() => setMapHovered(false)}
+        onMouseLeave={() => {
+          if (!mapDragging) setMapHovered(false);
+        }}
         className={`absolute bottom-8 right-3 sm:right-14 z-[1100] flex flex-col items-end transition-opacity duration-200 ${
-          mapExpanded || mapMaximized || mapPinned ? "opacity-100" : "opacity-85 hover:opacity-100"
+          mapExpanded || mapMaximized || mapPinned || mapDragging ? "opacity-100" : "opacity-85 hover:opacity-100"
         }`}
       >
         {view.phase === "GUESSING" && mapCollapsed ? (
@@ -866,6 +876,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
                 selectedPin={view.myGuess ?? draftPin}
                 hintCircle={view.hintCircle ?? null}
                 onSelectPin={handleSelectPin}
+                onDragStateChange={setMapDragging}
                 widthPx={mapWidthPx}
                 heightPx={mapHeightPx}
                 resizeKey={`${mapWidthPx}-${mapHeightPx}-${mapRestoreNonce}-${view.round}`}
@@ -1069,6 +1080,29 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs">
+              <div>
+                <span className="font-bold text-white">Location Coverage: </span>
+                <span className="text-white/70">
+                  {view.onlyMovable !== false
+                    ? "Movable Street View Roads Only (Default)"
+                    : "All Spots (Includes Static Landmarks & Trekkers)"}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={!isHost && room.players.length > 1}
+                onClick={() => applyMapConfig({ onlyMovable: view.onlyMovable === false })}
+                className={`rounded-lg px-3 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
+                  view.onlyMovable !== false
+                    ? "bg-[#228b3b] border-[#4ade80]/60 text-white"
+                    : "bg-amber-500/20 border-amber-400/50 text-amber-200"
+                }`}
+              >
+                {view.onlyMovable !== false ? "Movable Only: ON" : "Static Spots: INCLUDED"}
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">

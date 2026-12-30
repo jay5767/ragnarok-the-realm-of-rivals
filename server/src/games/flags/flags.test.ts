@@ -60,6 +60,18 @@ describe("Flag Frenzy server engine", () => {
     expect(isCountryGuessCorrect("Japan", us)).toBe(false);
   });
 
+  it("uses 4-option multiple choice across all difficulty levels including expert and ramp", () => {
+    const players = makePlayers(2);
+    for (const level of ["easy", "medium", "hard", "expert", "ramp"] as const) {
+      const state = flagServerModule.initGame(
+        players,
+        { level, flagCount: 10, useTierDefaultTimers: true, timePerFlag: 10 },
+        1000
+      );
+      expect(state.deck.every((r) => r.answerMode === "multiple_choice" && Array.isArray(r.options) && r.options.length === 4)).toBe(true);
+    }
+  });
+
   it("redacts country name/code before REVEAL", () => {
     const players = makePlayers(2);
     let state = flagServerModule.initGame(

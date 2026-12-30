@@ -136,4 +136,21 @@ describe("Atlas Drop server module", () => {
     expect(timedOut.state.teamScores.A).toBe(4500);
     expect(timedOut.state.teamScores.B).toBe(0);
   });
+
+  it("defaults to movable Street View road locations only unless onlyMovable is disabled", () => {
+    const players = makePlayers(2);
+    const movableDefault = atlasDropServerModule.initGame(
+      players,
+      { ...atlasDropServerModule.defaultSettings, rounds: 10 },
+      1000
+    );
+    expect(movableDefault.deck.every((l) => l.movable)).toBe(true);
+
+    const staticAllowed = atlasDropServerModule.initGame(
+      players,
+      { ...atlasDropServerModule.defaultSettings, rounds: 10, onlyMovable: false },
+      1000
+    );
+    expect(staticAllowed.deck.length).toBe(10);
+  });
 });

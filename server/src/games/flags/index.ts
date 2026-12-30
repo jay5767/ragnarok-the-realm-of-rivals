@@ -42,8 +42,9 @@ export const FLAG_META: GameMeta = {
     summary:
       "Identify each 4:3 national flag before time runs out. Consecutive correct answers build a streak multiplier up to ×3 plus speed bonuses!",
     steps: [
-      "On Easy, Medium, and Hard tiers, tap one of 4 country names (or keys 1–4) to lock your answer immediately. Expert rounds require typing the country name (aliases like USA, UK, UAE accepted).",
-      "Wrong answers or timeouts reset your streak to 0. Easy & Medium never mix near-identical flags; Hard mixes deliberate lookalikes (e.g. Chad vs Romania, Monaco vs Indonesia).",
+      "Pick the room Difficulty (Easy, Medium, Hard Lookalikes, Expert, or Progressive Ramp) before starting.",
+      "Tap one of the 4 country options (or press keys 1–4) before the timer expires to lock your answer.",
+      "Wrong answers or timeouts reset your streak to 0. Hard & Expert mix lookalikes (e.g. Chad vs Romania, Monaco vs Indonesia).",
       "Scoring: 100 × streak multiplier (×1 for 1–2, ×1.5 for 3–4, ×2 for 5–9, ×3 for 10+) plus up to +20 speed bonus!",
     ],
   },
@@ -51,14 +52,14 @@ export const FLAG_META: GameMeta = {
   settingsSchema: [
     {
       key: "level",
-      label: "Level",
+      label: "Difficulty",
       type: "select",
       options: [
-        { value: "ramp", label: "Ramp (Easy → Expert)" },
-        { value: "easy", label: "Easy (10s default)" },
-        { value: "medium", label: "Medium (8s default)" },
-        { value: "hard", label: "Hard Lookalikes (6s)" },
-        { value: "expert", label: "Expert Typed (12s)" },
+        { value: "ramp", label: "Progressive Ramp (Easy → Expert)" },
+        { value: "easy", label: "Easy (Distinct Flags · 10s default)" },
+        { value: "medium", label: "Medium (Regional Mix · 8s default)" },
+        { value: "hard", label: "Hard (Lookalikes · 6s default)" },
+        { value: "expert", label: "Expert (Hardest Lookalikes · 6s default)" },
       ],
     },
     {

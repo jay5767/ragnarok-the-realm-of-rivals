@@ -8,6 +8,7 @@ interface AtlasTileMapProps {
   interactive?: boolean;
   selectedPin?: { lat: number; lng: number } | null;
   onSelectPin?: (coords: { lat: number; lng: number }) => void;
+  onDragStateChange?: (dragging: boolean) => void;
   targetPin?: { lat: number; lng: number; label: string } | null;
   hintCircle?: { lat: number; lng: number; radiusKm: number } | null;
   revealPins?: GeoPinMarker[];
@@ -37,6 +38,7 @@ export function AtlasTileMap({
   interactive = false,
   selectedPin = null,
   onSelectPin,
+  onDragStateChange,
   targetPin = null,
   hintCircle = null,
   revealPins = [],
@@ -52,10 +54,13 @@ export function AtlasTileMap({
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelectPin);
   onSelectRef.current = onSelectPin;
+  const onDragRef = useRef(onDragStateChange);
+  onDragRef.current = onDragStateChange;
   const interactiveRef = useRef(interactive);
   interactiveRef.current = interactive;
   const lastHintKeyRef = useRef<string | null>(null);
   const lastRevealKeyRef = useRef<string | null>(null);
+  const justDraggedRef = useRef<number>(0);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -69,39 +74,76 @@ export function AtlasTileMap({
       zoomControl: true,
       worldCopyJump: true,
       attributionControl: false,
+      inertia: false,
+      bounceAtZoomLimits: false,
     });
 
     L.control.attribution({ prefix: false, position: "bottomright" }).addTo(map);
 
-    const primaryLayer = L.tileLayer(
-      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-      {
-        minZoom: 1,
-        maxZoom: 10,
-        attribution: "Tiles &copy; Esri",
-      }
-    ).addTo(map);
+    const primaryLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      minZoom: 1,
+      maxZoom: 10,
+      attribution: "&copy; OpenStreetMap",
+    }).addTo(map);
 
     let switchedToFallback = false;
     primaryLayer.on("tileerror", () => {
       if (switchedToFallback) return;
       switchedToFallback = true;
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        minZoom: 1,
-        maxZoom: 10,
-        attribution: "&copy; OpenStreetMap",
-      }).addTo(map);
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        {
+          minZoom: 1,
+          maxZoom: 10,
+          attribution: "Tiles &copy; Esri",
+        }
+      ).addTo(map);
     });
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
     layerGroupRef.current = group;
 
+    map.on("dragstart", () => {
+      onDragRef.current?.(true);
+    });
+
+    map.on("dragend", () => {
+      justDraggedRef.current = Date.now();
+      onDragRef.current?.(false);
+    });
+
     map.on("click", (e: L.LeafletMouseEvent) => {
       if (!interactiveRef.current || !onSelectRef.current) return;
+      if (Date.now() - justDraggedRef.current < 160) return;
       const wrapped = e.latlng.wrap();
       onSelectRef.current({ lat: wrapped.lat, lng: wrapped.lng });
     });
+
+    const onGlobalRelease = () => {
+      onDragRef.current?.(false);
+      // Force-release Leaflet internal _draggable if mouseup happened over cross-origin iframe or outside window
+      const draggable = (
+        map as unknown as {
+          dragging?: { _draggable?: { _moving?: boolean; _onUp?: (ev: MouseEvent) => void; finishDrag?: () => void } };
+        }
+      ).dragging?._draggable;
+      if (draggable?._moving) {
+        try {
+          if (typeof draggable.finishDrag === "function") {
+            draggable.finishDrag();
+          } else if (typeof draggable._onUp === "function") {
+            draggable._onUp(new MouseEvent("mouseup", { bubbles: true }));
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    window.addEventListener("mouseup", onGlobalRelease, true);
+    window.addEventListener("pointerup", onGlobalRelease, true);
+    window.addEventListener("blur", onGlobalRelease);
 
     // Trigger immediate + delayed invalidateSize so tiles always paint immediately
     const syncSize = () => {
@@ -123,6 +165,9 @@ export function AtlasTileMap({
     ro.observe(el);
 
     return () => {
+      window.removeEventListener("mouseup", onGlobalRelease, true);
+      window.removeEventListener("pointerup", onGlobalRelease, true);
+      window.removeEventListener("blur", onGlobalRelease);
       window.clearTimeout(t50);
       window.clearTimeout(t220);
       cancelAnimationFrame(rafId);
