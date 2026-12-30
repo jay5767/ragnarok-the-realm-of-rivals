@@ -663,12 +663,12 @@ export function RoomSocialDock({
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-xs text-[var(--muted)]">
                       Your Player ID:{" "}
-                      <span className="font-mono font-bold text-violet-300">{user.playerId}</span>
+                      <span className="font-mono font-bold text-violet-600 dark:text-violet-300">{user.playerId}</span>
                     </div>
                     <Link
                       to="/friends"
                       onClick={() => setPanel(null)}
-                      className="text-xs font-bold text-violet-300 hover:underline"
+                      className="text-xs font-bold text-violet-600 dark:text-violet-300 hover:underline"
                     >
                       Manage &amp; Add Friends →
                     </Link>
@@ -676,7 +676,7 @@ export function RoomSocialDock({
 
                   {incoming.length > 0 && (
                     <div className="space-y-2">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-violet-300">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">
                         Pending Requests ({incoming.length})
                       </div>
                       {incoming.map((r) => (
@@ -747,7 +747,7 @@ export function RoomSocialDock({
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="text-sm font-bold truncate">{f.displayName}</span>
                                 {f.playerId && (
-                                  <span className="font-mono text-[10px] text-violet-300">ID: {f.playerId}</span>
+                                  <span className="font-mono text-[10px] text-violet-600 dark:text-violet-300">ID: {f.playerId}</span>
                                 )}
                               </div>
                               <div className={`text-[11px] ${f.online ? "text-emerald-400 font-semibold" : "text-[var(--muted)]"}`}>

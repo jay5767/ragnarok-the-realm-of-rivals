@@ -419,7 +419,7 @@ export function GroupDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/friends?tab=groups"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-300 hover:text-white transition"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-600 dark:text-violet-300 hover:text-violet-900 dark:hover:text-white transition"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Groups
         </Link>

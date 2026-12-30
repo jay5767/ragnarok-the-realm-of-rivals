@@ -1242,7 +1242,7 @@ export function GlobalChatPage() {
               </div>
             )}
             {error && (
-              <div className="mb-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300 flex items-center justify-between">
+              <div className="mb-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-600 dark:text-rose-300 flex items-center justify-between">
                 <span>{error}</span>
                 <button type="button" onClick={() => setError(null)}>
                   <X className="w-3.5 h-3.5" />
@@ -1250,7 +1250,7 @@ export function GlobalChatPage() {
               </div>
             )}
             {typingNames.length > 0 && (
-              <div className="pb-1 text-[11px] text-violet-300 font-medium">
+              <div className="pb-1 text-[11px] text-violet-600 dark:text-violet-300 font-medium">
                 {typingNames.slice(0, 3).join(", ")} {typingNames.length === 1 ? "is" : "are"} typing…
               </div>
             )}
@@ -1282,7 +1282,7 @@ export function GlobalChatPage() {
                 <div className="flex items-center gap-1.5 min-w-0">
                   <Reply className="w-3.5 h-3.5 text-violet-400 shrink-0" />
                   <span className="text-[var(--muted)]">Replying to</span>
-                  <span className="font-bold text-violet-300">{replyTo.senderDisplayName}</span>
+                  <span className="font-bold text-violet-600 dark:text-violet-300">{replyTo.senderDisplayName}</span>
                   <span className="truncate text-[var(--muted)]">{replyTo.content}</span>
                 </div>
                 <button

@@ -466,3 +466,36 @@ export function DotsBoxesCardArt() {
     </div>
   );
 }
+
+export function FootballCardArt() {
+  return (
+    <div className="relative w-full h-32 rounded-xl overflow-hidden border border-blue-500/25 bg-gradient-to-br from-emerald-500/20 via-sky-500/10 to-blue-500/15 flex items-center justify-center px-4">
+      <div className="relative w-48 h-20 rounded-xl border-2 border-emerald-600/50 bg-emerald-500/15 overflow-hidden flex items-center justify-center">
+        <div className="absolute inset-y-0 left-1/2 w-0.5 bg-emerald-600/35" />
+        <div className="w-8 h-8 rounded-full border-2 border-emerald-600/35" />
+        <div className="absolute left-0 top-5 bottom-5 w-2 border-y-2 border-r-2 border-blue-600/60 rounded-r" />
+        <div className="absolute right-0 top-5 bottom-5 w-2 border-y-2 border-l-2 border-rose-600/60 rounded-l" />
+        <div className="absolute left-9 top-6 w-5 h-5 rounded-full bg-blue-600 border-2 border-white shadow" />
+        <div className="absolute right-10 bottom-5 w-5 h-5 rounded-full bg-rose-500 border-2 border-white shadow" />
+        <div className="w-3.5 h-3.5 rounded-full bg-white border border-slate-700 shadow z-10" />
+      </div>
+    </div>
+  );
+}
+
+export function AtlasDropCardArt() {
+  return (
+    <div className="relative w-full h-32 rounded-xl overflow-hidden border border-emerald-500/30 bg-gradient-to-br from-sky-500/20 via-emerald-500/15 to-amber-500/15 flex items-center justify-center px-3">
+      <svg viewBox="0 0 220 96" className="w-full h-full transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
+        <rect x="8" y="8" width="204" height="80" rx="10" fill="rgba(14, 165, 233, 0.14)" stroke="rgba(16, 185, 129, 0.35)" strokeWidth="1.5" />
+        <path d="M26 24 L62 18 L70 40 L44 50 Z" fill="#34d399" fillOpacity="0.6" stroke="#059669" strokeWidth="1.2" />
+        <path d="M52 52 L74 58 L68 82 L50 74 Z" fill="#34d399" fillOpacity="0.55" stroke="#059669" strokeWidth="1.2" />
+        <path d="M92 18 L150 14 L190 28 L178 58 L140 52 L112 76 L96 54 Z" fill="#10b981" fillOpacity="0.55" stroke="#047857" strokeWidth="1.2" />
+        <path d="M164 62 L192 66 L186 82 L162 77 Z" fill="#34d399" fillOpacity="0.6" stroke="#059669" strokeWidth="1.2" />
+        <line x1="126" y1="36" x2="148" y2="44" stroke="#0f172a" strokeWidth="1.8" strokeDasharray="3 2" />
+        <circle cx="126" cy="36" r="5" fill="#22c55e" stroke="#ffffff" strokeWidth="1.8" />
+        <circle cx="148" cy="44" r="5" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.8" />
+      </svg>
+    </div>
+  );
+}

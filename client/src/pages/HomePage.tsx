@@ -1,5 +1,21 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useTheme } from "../context/ThemeContext";
+import {
+  AtlasDropCardArt,
+  BusinessCitiesCardArt,
+  DotsBoxesCardArt,
+  EmojiDecoderCardArt,
+  FlagFrenzyCardArt,
+  FootballCardArt,
+  GuessLogoCardArt,
+  HigherLowerCardArt,
+  ImposterCardArt,
+  SpotDifferenceCardArt,
+  StopwatchCardArt,
+  TriviaCardArt,
+  WordChainCardArt,
+} from "../components/GameArtwork";
 
 const GameMiniPreview = lazy(() =>
   import("../components/GameMiniPreview").then((m) => ({ default: m.GameMiniPreview }))
@@ -295,7 +311,41 @@ function BorderBeam({ children }: { children: ReactNode }) {
   );
 }
 
+function renderLightThumbnailArt(gameId: string): ReactNode {
+  switch (gameId) {
+    case "imposter":
+      return <ImposterCardArt />;
+    case "word-chain":
+      return <WordChainCardArt />;
+    case "stopwatch":
+      return <StopwatchCardArt />;
+    case "trivia-blitz":
+      return <TriviaCardArt />;
+    case "guess-the-logo":
+      return <GuessLogoCardArt />;
+    case "emoji-decoder":
+      return <EmojiDecoderCardArt />;
+    case "flag-frenzy":
+      return <FlagFrenzyCardArt />;
+    case "spot-the-difference":
+      return <SpotDifferenceCardArt />;
+    case "higher-or-lower":
+      return <HigherLowerCardArt />;
+    case "business-cities":
+      return <BusinessCitiesCardArt />;
+    case "dots-and-boxes":
+      return <DotsBoxesCardArt />;
+    case "football":
+      return <FootballCardArt />;
+    case "atlas-drop":
+      return <AtlasDropCardArt />;
+    default:
+      return null;
+  }
+}
+
 export function HomePage() {
+  const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const { room } = useSocket();
@@ -820,6 +870,17 @@ export function HomePage() {
                       <Suspense fallback={<div className="w-full h-32 rounded-xl border border-[var(--border)] bg-[var(--surface)]" />}>
                         <GameMiniPreview gameId={game.id} />
                       </Suspense>
+                    ) : theme === "light" && renderLightThumbnailArt(game.id) ? (
+                      <div className="relative">
+                        {renderLightThumbnailArt(game.id)}
+                        {GAME_THUMBNAIL_ART[game.id] && (
+                          <span
+                            className={`absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wide shadow ${GAME_THUMBNAIL_ART[game.id].badgeClass}`}
+                          >
+                            {GAME_THUMBNAIL_ART[game.id].badge}
+                          </span>
+                        )}
+                      </div>
                     ) : GAME_THUMBNAIL_ART[game.id] ? (
                       <div className="relative w-full h-32 rounded-xl overflow-hidden border border-white/15 bg-[#0b1018]">
                         <img

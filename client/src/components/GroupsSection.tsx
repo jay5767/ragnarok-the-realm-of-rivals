@@ -395,7 +395,7 @@ export function GroupsSection() {
       {/* My Groups */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-extrabold text-white">
+          <h2 className="text-base sm:text-lg font-extrabold text-[var(--text)]">
             My Groups ({myGroups.length})
           </h2>
         </div>
@@ -422,7 +422,7 @@ export function GroupsSection() {
       {/* Discover Groups */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-extrabold text-white">
+          <h2 className="text-base sm:text-lg font-extrabold text-[var(--text)]">
             Discover Groups ({discoverGroups.length})
           </h2>
         </div>

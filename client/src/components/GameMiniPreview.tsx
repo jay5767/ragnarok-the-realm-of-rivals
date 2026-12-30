@@ -17,13 +17,13 @@ export function GameMiniPreview({ gameId }: { gameId: string }) {
   }, [gameId, stopAnimations]);
 
   return (
-    <div className="relative w-full h-32 rounded-xl border border-indigo-500/50 bg-[#0b101b] text-white overflow-hidden p-2.5 flex flex-col justify-between select-none shadow-inner">
-      <div className="flex items-center justify-between text-[9px] font-extrabold uppercase tracking-wider text-indigo-300">
+    <div className="relative w-full h-32 rounded-xl border border-indigo-500/35 dark:border-indigo-500/50 bg-slate-50 dark:bg-[#0b101b] text-slate-900 dark:text-white overflow-hidden p-2.5 flex flex-col justify-between select-none shadow-inner">
+      <div className="flex items-center justify-between text-[9px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
         <span className="inline-flex items-center gap-1">
-          <span className={`h-1.5 w-1.5 rounded-full bg-emerald-400 ${stopAnimations ? "" : "animate-pulse"}`} />
+          <span className={`h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 ${stopAnimations ? "" : "animate-pulse"}`} />
           Gameplay Preview
         </span>
-        <span className="text-white/50">{stopAnimations ? "Static Preview" : "Live Demo"}</span>
+        <span className="text-slate-500 dark:text-white/50">{stopAnimations ? "Static Preview" : "Live Demo"}</span>
       </div>
 
       <div className="flex-1 flex items-center justify-center">
@@ -60,11 +60,11 @@ function ImposterMini({ tick, stopAnimations }: { tick: number; stopAnimations: 
             animate={stopAnimations ? undefined : { scale: highlighted ? 1.06 : 1 }}
             className={`rounded-lg border px-1 py-2 text-[9px] font-bold ${
               highlighted
-                ? "border-rose-400 bg-rose-500/25 text-rose-200"
-                : "border-white/15 bg-white/5 text-white/80"
+                ? "border-rose-500 dark:border-rose-400 bg-rose-500/15 dark:bg-rose-500/25 text-rose-700 dark:text-rose-200"
+                : "border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-800 dark:text-white/80"
             }`}
           >
-            <div className="text-[8px] text-white/50">P{i + 1}</div>
+            <div className="text-[8px] text-slate-500 dark:text-white/50">P{i + 1}</div>
             <div className="mt-0.5 truncate">{step === 0 ? "???" : r}</div>
           </motion.div>
         );
@@ -83,12 +83,12 @@ function WordChainMini({ tick, stopAnimations }: { tick: number; stopAnimations:
           key={w}
           initial={stopAnimations ? false : { scale: 0.7, opacity: 0 }}
           animate={stopAnimations ? undefined : { scale: 1, opacity: 1 }}
-          className="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-1 text-[10px] font-extrabold tracking-wide"
+          className="rounded-md border border-emerald-500/40 dark:border-emerald-400/40 bg-emerald-500/15 px-1.5 py-1 text-[10px] font-extrabold tracking-wide text-slate-900 dark:text-white"
         >
-          <span className="text-emerald-300">{w[0]}</span>
+          <span className="text-emerald-700 dark:text-emerald-300">{w[0]}</span>
           {w.slice(1, -1)}
-          <span className="text-amber-300">{w[w.length - 1]}</span>
-          {i < visible - 1 && <span className="ml-1 text-white/40">→</span>}
+          <span className="text-amber-600 dark:text-amber-300">{w[w.length - 1]}</span>
+          {i < visible - 1 && <span className="ml-1 text-slate-400 dark:text-white/40">→</span>}
         </motion.span>
       ))}
     </div>
@@ -112,12 +112,12 @@ function StopwatchMini({ stopAnimations }: { stopAnimations: boolean }) {
   return (
     <div className="flex items-center gap-3">
       <div className="text-center">
-        <div className="text-[9px] text-sky-300 font-bold">TARGET: 5.00s</div>
+        <div className="text-[9px] text-sky-600 dark:text-sky-300 font-bold">TARGET: 5.00s</div>
         <div className="font-mono text-2xl font-black tracking-tight">{display}s</div>
       </div>
       <div
         className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${
-          stopped ? "bg-emerald-500 text-white" : "bg-rose-500 text-white animate-pulse"
+          stopped ? "bg-emerald-600 dark:bg-emerald-500 text-white" : "bg-rose-600 dark:bg-rose-500 text-white animate-pulse"
         }`}
       >
         {stopped ? "HIT! +0.02s" : "STOP"}
@@ -131,7 +131,7 @@ function TriviaMini({ tick }: { tick: number }) {
   const opts = ["Seoul", "Tokyo", "Kyoto", "Osaka"];
   return (
     <div className="w-full space-y-1.5">
-      <div className="text-[10px] font-bold text-center text-violet-200">Capital of Japan?</div>
+      <div className="text-[10px] font-bold text-center text-violet-700 dark:text-violet-200">Capital of Japan?</div>
       <div className="grid grid-cols-2 gap-1">
         {opts.map((o) => {
           const win = answered && o === "Tokyo";
@@ -139,7 +139,9 @@ function TriviaMini({ tick }: { tick: number }) {
             <div
               key={o}
               className={`rounded-md border px-2 py-0.5 text-[9px] font-bold text-center ${
-                win ? "border-emerald-400 bg-emerald-500/30 text-emerald-200" : "border-white/15 bg-white/5 text-white/75"
+                win
+                  ? "border-emerald-500 dark:border-emerald-400 bg-emerald-500/20 dark:bg-emerald-500/30 text-emerald-800 dark:text-emerald-200"
+                  : "border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-700 dark:text-white/75"
               }`}
             >
               {o} {win ? "✓" : ""}
@@ -157,13 +159,13 @@ function LogoMini({ tick, stopAnimations }: { tick: number; stopAnimations: bool
     <div className="flex items-center gap-3">
       <motion.div
         animate={stopAnimations ? undefined : { filter: revealed ? "blur(0px)" : "blur(4px)" }}
-        className="h-12 w-12 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center font-black text-lg text-amber-300"
+        className="h-12 w-12 rounded-xl bg-amber-400/20 border border-amber-500/50 dark:border-amber-400/50 flex items-center justify-center font-black text-lg text-amber-600 dark:text-amber-300"
       >
         ✓
       </motion.div>
       <div className="space-y-1">
-        <div className="text-[9px] text-white/60">Guess the brand</div>
-        <div className="rounded-md border border-white/20 bg-white/10 px-2.5 py-1 font-mono text-xs font-extrabold text-emerald-300">
+        <div className="text-[9px] text-slate-500 dark:text-white/60">Guess the brand</div>
+        <div className="rounded-md border border-slate-200 dark:border-white/20 bg-white dark:bg-white/10 px-2.5 py-1 font-mono text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
           {revealed ? "NIKE ✓" : "NI_ _"}
         </div>
       </div>
@@ -179,8 +181,8 @@ function EmojiMini({ tick }: { tick: number }) {
       <div
         className={`inline-block rounded-md px-2.5 py-0.5 text-[10px] font-extrabold border ${
           solved
-            ? "border-emerald-400 bg-emerald-500/25 text-emerald-200"
-            : "border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200"
+            ? "border-emerald-500 dark:border-emerald-400 bg-emerald-500/20 dark:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200"
+            : "border-fuchsia-500/40 dark:border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-200"
         }`}
       >
         {solved ? "THE LION KING ✓" : "Decode the movie..."}
@@ -193,18 +195,18 @@ function FlagMini({ tick }: { tick: number }) {
   const picked = tick % 3 >= 1;
   return (
     <div className="flex items-center gap-3">
-      <div className="h-11 w-16 rounded-md overflow-hidden border border-white/20 flex flex-col">
+      <div className="h-11 w-16 rounded-md overflow-hidden border border-slate-300 dark:border-white/20 flex flex-col">
         <div className="flex-1 bg-orange-500" />
         <div className="flex-1 bg-white flex items-center justify-center text-[8px] text-blue-800 font-bold">☸</div>
         <div className="flex-1 bg-emerald-600" />
       </div>
       <div className="grid grid-cols-2 gap-1 text-[9px] font-bold">
-        <span className={`px-2 py-1 rounded border ${picked ? "border-emerald-400 bg-emerald-500/30 text-emerald-200" : "border-white/15 bg-white/5"}`}>
+        <span className={`px-2 py-1 rounded border ${picked ? "border-emerald-500 dark:border-emerald-400 bg-emerald-500/20 dark:bg-emerald-500/30 text-emerald-800 dark:text-emerald-200" : "border-slate-200 dark:border-white/15 bg-white dark:bg-white/5"}`}>
           India {picked ? "✓" : ""}
         </span>
-        <span className="px-2 py-1 rounded border border-white/15 bg-white/5 text-white/60">Italy</span>
-        <span className="px-2 py-1 rounded border border-white/15 bg-white/5 text-white/60">Ireland</span>
-        <span className="px-2 py-1 rounded border border-white/15 bg-white/5 text-white/60">Niger</span>
+        <span className="px-2 py-1 rounded border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-white/60">Italy</span>
+        <span className="px-2 py-1 rounded border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-white/60">Ireland</span>
+        <span className="px-2 py-1 rounded border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 text-slate-600 dark:text-white/60">Niger</span>
       </div>
     </div>
   );
@@ -237,14 +239,14 @@ function HigherLowerMini({ tick }: { tick: number }) {
   const revealed = tick % 3 >= 1;
   return (
     <div className="flex items-center gap-2 text-center">
-      <div className="rounded-lg border border-white/20 bg-white/5 px-2.5 py-1.5">
-        <div className="text-[9px] text-white/70">Everest</div>
-        <div className="text-xs font-extrabold text-amber-300">8,849m</div>
+      <div className="rounded-lg border border-slate-200 dark:border-white/20 bg-white dark:bg-white/5 px-2.5 py-1.5">
+        <div className="text-[9px] text-slate-600 dark:text-white/70">Everest</div>
+        <div className="text-xs font-extrabold text-amber-600 dark:text-amber-300">8,849m</div>
       </div>
-      <span className="text-[10px] font-black text-white/50">VS</span>
-      <div className="rounded-lg border border-orange-400/50 bg-orange-500/15 px-2.5 py-1.5">
-        <div className="text-[9px] text-white/70">K2 Peak</div>
-        <div className="text-xs font-extrabold text-emerald-300">
+      <span className="text-[10px] font-black text-slate-500 dark:text-white/50">VS</span>
+      <div className="rounded-lg border border-orange-500/50 dark:border-orange-400/50 bg-orange-500/15 px-2.5 py-1.5">
+        <div className="text-[9px] text-slate-600 dark:text-white/70">K2 Peak</div>
+        <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
           {revealed ? "8,611m ✓" : "▼ LOWER?"}
         </div>
       </div>
@@ -309,14 +311,14 @@ function DotsMini({ tick }: { tick: number }) {
       {step >= 2 && <line x1="70" y1="52" x2="30" y2="52" stroke="#f43f5e" strokeWidth="3" />}
       {step >= 3 && <line x1="30" y1="52" x2="30" y2="12" stroke="#22d3ee" strokeWidth="3" />}
       {step >= 3 && (
-        <text x="50" y="36" textAnchor="middle" fill="#67e8f9" fontSize="12" fontWeight="bold">
+        <text x="50" y="36" textAnchor="middle" fill="#0891b2" fontSize="12" fontWeight="bold">
           P1
         </text>
       )}
-      <circle cx="30" cy="12" r="3.5" fill="#fff" />
-      <circle cx="70" cy="12" r="3.5" fill="#fff" />
-      <circle cx="30" cy="52" r="3.5" fill="#fff" />
-      <circle cx="70" cy="52" r="3.5" fill="#fff" />
+      <circle cx="30" cy="12" r="3.5" className="fill-slate-900 dark:fill-white" />
+      <circle cx="70" cy="12" r="3.5" className="fill-slate-900 dark:fill-white" />
+      <circle cx="30" cy="52" r="3.5" className="fill-slate-900 dark:fill-white" />
+      <circle cx="70" cy="52" r="3.5" className="fill-slate-900 dark:fill-white" />
     </svg>
   );
 }
