@@ -24,7 +24,6 @@ function isAtlasCacheableUrl(urlStr) {
   try {
     const u = new URL(urlStr);
     if (u.protocol !== "https:") return false;
-    if (/^mt[0-3]\.google\.com$/.test(u.hostname) && u.pathname.startsWith("/vt")) return true;
     if (u.hostname === "streetviewpixels-pa.googleapis.com" && u.pathname.startsWith("/v1/tile")) {
       return true;
     }

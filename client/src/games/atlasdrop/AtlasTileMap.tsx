@@ -110,9 +110,10 @@ export function AtlasTileMap({
       {
         subdomains: ["0", "1", "2", "3"],
         minZoom: 0,
-        maxZoom: 10,
-        keepBuffer: 4,
-        crossOrigin: "anonymous",
+        maxZoom: 18,
+        updateWhenZooming: false,
+        updateWhenIdle: false,
+        keepBuffer: 6,
         attribution: "&copy; Google",
       }
     ).addTo(map);
@@ -128,13 +129,31 @@ export function AtlasTileMap({
     primaryLayer.on("tileerror", () => {
       if (switchedToFallback) return;
       switchedToFallback = true;
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        subdomains: "abcd",
-        minZoom: 0,
-        maxZoom: 10,
-        keepBuffer: 4,
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-      }).addTo(map);
+      const voyager = L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        {
+          subdomains: "abcd",
+          minZoom: 0,
+          maxZoom: 18,
+          detectRetina: true,
+          keepBuffer: 6,
+          attribution: "&copy; OpenStreetMap &copy; CARTO",
+        }
+      ).addTo(map);
+      let switchedToEsri = false;
+      voyager.on("tileerror", () => {
+        if (switchedToEsri) return;
+        switchedToEsri = true;
+        L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+          {
+            minZoom: 0,
+            maxZoom: 18,
+            keepBuffer: 6,
+            attribution: "Tiles &copy; Esri",
+          }
+        ).addTo(map);
+      });
     });
 
     const group = L.layerGroup().addTo(map);

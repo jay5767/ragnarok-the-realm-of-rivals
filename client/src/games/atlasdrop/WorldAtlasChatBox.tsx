@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ConnectionState } from "livekit-client";
 import {
   ChevronDown,
   ChevronUp,
@@ -6,6 +7,8 @@ import {
   EyeOff,
   Flag,
   MessageSquare,
+  Mic,
+  MicOff,
   Send,
   Volume2,
   VolumeX,
@@ -13,6 +16,7 @@ import {
 import { ALLOWED_REACTIONS, type ReactionBurst, type RoomSnapshot } from "@ctp/shared";
 import { useSocket } from "../../context/SocketContext";
 import { useSound } from "../../context/SoundContext";
+import { useVoice } from "../../context/VoiceContext";
 import { useToast } from "../../components/Toast";
 import { DefaultCommentIcon } from "../../components/ReactionStageOverlay";
 import { getCommentTheme, matchDefaultComment } from "../../utils/defaultComments";
@@ -64,6 +68,25 @@ export function WorldAtlasChatBox({
   const { sendChat, sendReaction, reactions } = useSocket();
   const { playSound } = useSound();
   const { showToast } = useToast();
+  const { activeChannel, connState, muted, joiningId, joinChannel, toggleMute } = useVoice();
+
+  const roomVoiceId = `room:${room.code.toUpperCase()}`;
+  const isInRoomVoice = activeChannel?.id === roomVoiceId && connState !== ConnectionState.Disconnected;
+  const isConnectingVoice = joiningId === roomVoiceId || connState === ConnectionState.Connecting;
+
+  const handleMicToggle = () => {
+    playSound("tap");
+    if (isInRoomVoice) {
+      void toggleMute();
+      return;
+    }
+    void joinChannel({
+      id: roomVoiceId,
+      name: `Room ${room.code} Voice`,
+      description: "Squad voice for World Atlas",
+      maxParticipants: 24,
+    });
+  };
 
   // Collapsed by default as a clean "Comments" capsule; clicking opens Quick Comments + Type Input
   const [collapsed, setCollapsed] = useState<boolean>(true);
@@ -161,14 +184,14 @@ export function WorldAtlasChatBox({
       <div
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="fixed bottom-8 left-3 z-[1100]"
+        className="fixed bottom-8 left-3 z-[1100] flex items-center gap-2"
       >
         <button
           type="button"
           onClick={() => setCollapsed(false)}
           data-testid="atlas-chat-collapse-btn"
           aria-expanded="false"
-          className="btn fx-50 kn-btn-squish !min-h-[38px] !px-3.5 !py-1.5 !rounded-full !border-[#4ade80]/55 bg-[#0a180e]/92 text-white shadow-xl [--bink:#228b3b] [--bsurf:#ffffff]"
+          className="btn fx-50 kn-btn-squish !min-h-[38px] !px-3.5 !py-1.5 !rounded-full !border-[#4ade80]/55 !bg-[#0a180e]/92 !text-white shadow-xl backdrop-blur-md [--bink:#228b3b] [--bsurf:#0a180e]"
         >
           <span className="btn-label text-xs font-extrabold">
             <MessageSquare className="w-3.5 h-3.5 text-[#4ade80]" />
@@ -179,6 +202,45 @@ export function WorldAtlasChatBox({
               </span>
             )}
             <ChevronUp className="w-3.5 h-3.5" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleMicToggle}
+          disabled={isConnectingVoice}
+          data-testid="atlas-mic-btn"
+          title={
+            isConnectingVoice
+              ? "Connecting voice..."
+              : isInRoomVoice
+                ? muted
+                  ? "Unmute microphone"
+                  : "Mute microphone"
+                : "Open mic (Join Room Voice)"
+          }
+          aria-label="Toggle microphone"
+          className={`kn-btn-squish inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-extrabold shadow-xl backdrop-blur-md transition-colors cursor-pointer ${
+            isInRoomVoice && !muted
+              ? "bg-[#144119]/95 border-[#4ade80] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,0.3)]"
+              : isInRoomVoice && muted
+                ? "bg-rose-950/90 border-rose-400/60 text-rose-200"
+                : "bg-[#0a180e]/92 border-white/25 text-white hover:border-[#4ade80]"
+          }`}
+        >
+          {isInRoomVoice && !muted ? (
+            <Mic className="w-3.5 h-3.5 animate-pulse" />
+          ) : (
+            <MicOff className="w-3.5 h-3.5" />
+          )}
+          <span className="hidden sm:inline">
+            {isConnectingVoice
+              ? "Joining..."
+              : isInRoomVoice
+                ? muted
+                  ? "Muted"
+                  : "Mic On"
+                : "Open Mic"}
           </span>
         </button>
       </div>
@@ -204,6 +266,25 @@ export function WorldAtlasChatBox({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={handleMicToggle}
+            disabled={isConnectingVoice}
+            data-testid="atlas-mic-btn"
+            title={isInRoomVoice ? (muted ? "Unmute mic" : "Mute mic") : "Open mic (Join Room Voice)"}
+            aria-label="Toggle microphone"
+            className={`px-1.5 py-1 rounded-md text-[10px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              isInRoomVoice && !muted
+                ? "bg-[#1d5e2a] text-[#4ade80] border border-[#4ade80]/50"
+                : isInRoomVoice && muted
+                  ? "bg-rose-500/25 text-rose-200"
+                  : "bg-white/10 text-white/80 hover:text-white"
+            }`}
+          >
+            {isInRoomVoice && !muted ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
+            <span className="hidden sm:inline">{isInRoomVoice ? (muted ? "Muted" : "Live") : "Mic"}</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleReactionsOff}

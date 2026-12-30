@@ -112,7 +112,7 @@ export function AtlasMapsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {filtered.map((country) => (
+          {filtered.map((country, idx) => (
             <button
               key={country.code}
               type="button"
@@ -122,7 +122,7 @@ export function AtlasMapsPage() {
               <img
                 src={`https://flagcdn.com/h240/${country.code.toLowerCase()}.png`}
                 alt=""
-                loading="lazy"
+                loading={idx < 12 ? "eager" : "lazy"}
                 decoding="async"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).style.display = "none";
@@ -140,12 +140,12 @@ export function AtlasMapsPage() {
 
               <div className="relative z-10 h-full p-3.5 flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="inline-flex items-center justify-center rounded-lg bg-black/55 backdrop-blur-sm border border-white/15 px-2 py-0.5 text-lg leading-none font-emoji"
-                    aria-hidden="true"
-                  >
-                    {country.flag}
-                  </span>
+                  <img
+                    src={`https://flagcdn.com/w80/${country.code.toLowerCase()}.png`}
+                    alt={`${country.name} flag`}
+                    loading={idx < 12 ? "eager" : "lazy"}
+                    className="h-5 w-7 rounded object-cover border border-white/25 shadow-sm"
+                  />
                   <span className="rounded-full bg-[#144119]/90 border border-[#4ade80]/40 px-2 py-0.5 text-[10px] font-mono-tabular font-extrabold uppercase text-[#4ade80]">
                     {country.code}
                   </span>

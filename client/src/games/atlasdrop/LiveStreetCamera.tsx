@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { Camera, ChevronLeft, ChevronRight, Compass, Lock, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { FastStreetViewCanvas } from "./FastStreetViewCanvas";
+import { getCachedMapsKey, preloadMapsConfig } from "./atlasPreload";
 
 interface LiveStreetCameraProps {
   lat: number;
@@ -27,7 +28,8 @@ export function LiveStreetCamera({
   resetNonce = 0,
   className = "",
 }: LiveStreetCameraProps) {
-  const [mapsKey, setMapsKey] = useState(BAKED_MAPS_KEY);
+  const [mapsKey, setMapsKey] = useState<string>(() => getCachedMapsKey() ?? BAKED_MAPS_KEY);
+  const [configResolved, setConfigResolved] = useState<boolean>(() => getCachedMapsKey() !== null || Boolean(BAKED_MAPS_KEY));
   const [photos, setPhotos] = useState<ReconPhoto[]>([]);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [loading, setLoading] = useState(!BAKED_MAPS_KEY);
@@ -46,20 +48,17 @@ export function LiveStreetCamera({
   }, [lat, lng, round, resetNonce, reloadNonce]);
 
   useEffect(() => {
-    if (BAKED_MAPS_KEY) return;
+    if (configResolved) return;
     let cancelled = false;
-    fetch("/api/public-config")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((cfg: { googleMapsKey?: string } | null) => {
-        if (!cancelled && cfg?.googleMapsKey) {
-          setMapsKey(cfg.googleMapsKey.trim());
-        }
-      })
-      .catch(() => {});
+    void preloadMapsConfig().then((key) => {
+      if (cancelled) return;
+      if (key) setMapsKey(key);
+      setConfigResolved(true);
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [configResolved]);
 
   useEffect(() => {
     setZoom(1.12);
@@ -68,7 +67,7 @@ export function LiveStreetCamera({
   }, [lat, lng, round, resetNonce]);
 
   useEffect(() => {
-    if (mapsKey) return;
+    if (!configResolved || mapsKey) return;
     let cancelled = false;
     setLoading(true);
     const endpoint = `https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${encodeURIComponent(

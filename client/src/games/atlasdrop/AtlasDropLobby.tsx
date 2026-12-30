@@ -23,7 +23,7 @@ import { useToast } from "../../components/Toast";
 import { useSound } from "../../context/SoundContext";
 import { PlayerAvatar } from "../../components/PlayerAvatar";
 import { HelixLoader } from "../../components/HelixLoader";
-import { preloadWorldMapTiles } from "./atlasPreload";
+import { preloadMapsConfig, preloadWorldMapTiles } from "./atlasPreload";
 
 interface AtlasDropLobbyProps {
   room: RoomSnapshot;
@@ -88,6 +88,7 @@ export function AtlasDropLobby({
 
   useEffect(() => {
     void preloadWorldMapTiles();
+    void preloadMapsConfig();
   }, []);
 
   const mode = String(room.settings.mode || "points");

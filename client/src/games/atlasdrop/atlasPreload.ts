@@ -50,8 +50,35 @@ const RPC_SINGLE_IMAGE_SEARCH =
 export function googleTileScale(): number {
   if (typeof window === "undefined") return 2;
   const dpr = window.devicePixelRatio || 1;
-  if (dpr <= 2.5) return 2;
-  return Math.min(4, Math.round(dpr * 1000) / 1000);
+  return dpr >= 2.75 ? 4 : 2;
+}
+
+const BAKED_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() || "";
+let cachedMapsKey: string | null = BAKED_KEY || null;
+let mapsConfigInflight: Promise<string> | null = null;
+
+export function getCachedMapsKey(): string | null {
+  return cachedMapsKey;
+}
+
+export async function preloadMapsConfig(): Promise<string> {
+  if (cachedMapsKey) return cachedMapsKey;
+  if (mapsConfigInflight) return mapsConfigInflight;
+  mapsConfigInflight = fetch("/api/public-config")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((cfg: { googleMapsKey?: string } | null) => {
+      const k = (cfg?.googleMapsKey || "").trim();
+      cachedMapsKey = k;
+      return k;
+    })
+    .catch(() => {
+      cachedMapsKey = "";
+      return "";
+    })
+    .finally(() => {
+      mapsConfigInflight = null;
+    });
+  return mapsConfigInflight;
 }
 
 export function streetViewTileUrl(pano: string, z: number, x: number, y: number): string {
@@ -225,26 +252,20 @@ export async function preloadWorldMapTiles(): Promise<void> {
       }
     }
 
-    const cache = typeof caches !== "undefined" ? await caches.open(ATLAS_MAP_CACHE).catch(() => null) : null;
-
     const batchSize = 6;
     for (let i = 0; i < urls.length; i += batchSize) {
       const batch = urls.slice(i, i + batchSize);
       await Promise.all(
-        batch.map(async (url) => {
-          try {
-            if (cache) {
-              const hit = await cache.match(url, { ignoreVary: true });
-              if (hit) return;
-            }
-            const res = await fetch(url, { mode: "cors" });
-            if (res.ok && cache) {
-              await cache.put(url, res.clone());
-            }
-          } catch {
-            // ignore offline / blocked tile preload
-          }
-        })
+        batch.map(
+          (url) =>
+            new Promise<void>((resolve) => {
+              const im = new Image();
+              im.decoding = "async";
+              im.onload = () => resolve();
+              im.onerror = () => resolve();
+              im.src = url;
+            })
+        )
       );
     }
 

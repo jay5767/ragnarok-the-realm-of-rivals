@@ -648,7 +648,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               playSound("tap");
               setMapsModalOpen(true);
             }}
-            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full bg-[#144119]/95 !border-[#4ade80]/55 text-white !px-3 !py-1 !text-xs font-bold shadow-lg [--bink:#228b3b] [--bsurf:#ffffff]"
+            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full !bg-[#0a2312]/92 !border-[#4ade80]/65 !text-white !px-3 !py-1 !text-xs font-extrabold shadow-lg backdrop-blur-md [--bink:#228b3b] [--bsurf:#0a2312]"
           >
             <span className="btn-label">
               <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
@@ -660,7 +660,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           <button
             type="button"
             onClick={() => navigate("/maps")}
-            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full bg-black/80 !border-white/25 text-white !px-2.5 !py-1 !text-xs font-bold shadow-lg [--bink:#228b3b] [--bsurf:#ffffff]"
+            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full !bg-[#09120e]/92 !border-white/35 !text-white !px-2.5 !py-1 !text-xs font-extrabold shadow-lg backdrop-blur-md [--bink:#228b3b] [--bsurf:#09120e]"
           >
             <span className="btn-label">
               <MapIcon className="w-3 h-3 text-[#4ade80]" />
