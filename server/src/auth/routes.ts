@@ -273,6 +273,7 @@ export function createAuthRouter(deps: {
 
     await createUserSession(res, store, cfg, user.id);
     await store.recordLoginEvent({ method: "email", result: "success", emailHash, ipMasked, reason: "" });
+    emitAdminUpdate("all");
     res.json({ ok: true, user: publicUserDto(user) });
   });
 
@@ -399,6 +400,7 @@ export function createAuthRouter(deps: {
 
       await createUserSession(res, store, cfg, user.id);
       await store.recordLoginEvent({ method: "google", result: "success", emailHash, ipMasked, reason: "" });
+      emitAdminUpdate("all");
       res.redirect("/");
     } catch {
       await store.recordLoginEvent({ method: "google", result: "failed", emailHash: "", ipMasked, reason: "OIDC verification failed" });
@@ -504,6 +506,7 @@ export function createAuthRouter(deps: {
 
       await createUserSession(res, store, cfg, user.id);
       await store.recordLoginEvent({ method: "github", result: "success", emailHash, ipMasked, reason: "" });
+      emitAdminUpdate("all");
       res.redirect("/");
     } catch {
       await store.recordLoginEvent({ method: "github", result: "failed", emailHash: "", ipMasked, reason: "GitHub OAuth error" });

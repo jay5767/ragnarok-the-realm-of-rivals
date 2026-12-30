@@ -414,6 +414,7 @@ export function createAdminRouter(deps: {
       return;
     }
     await store.recordAdminAudit("delete_voice_channel", `voice:${req.params.channelId}`, ipMasked);
+    emitAdminUpdate("audit");
     res.json({ ok: true });
   });
 
@@ -451,6 +452,7 @@ export function createAdminRouter(deps: {
       return;
     }
     await store.recordAdminAudit("reveal_feedback_email", `feedback:${fb.id}`, ipMasked);
+    emitAdminUpdate("audit");
     res.json({ contactEmail: fb.contactEmail });
   });
 
@@ -467,6 +469,7 @@ export function createAdminRouter(deps: {
       return;
     }
     await store.recordAdminAudit(`feedback_status_${parsed.data.status}`, `feedback:${updated.id}`, ipMasked);
+    emitAdminUpdate("audit");
     res.json({ ok: true, status: updated.status });
   });
 
@@ -478,6 +481,7 @@ export function createAdminRouter(deps: {
       return;
     }
     await store.recordAdminAudit("delete_feedback", `feedback:${req.params.id}`, ipMasked);
+    emitAdminUpdate("audit");
     res.json({ ok: true });
   });
 

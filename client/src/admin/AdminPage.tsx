@@ -145,34 +145,56 @@ export function AdminPage() {
     }
     setAuthorized(true);
     const f = filtersRef.current;
-    const [d, j, r, g, u, m, l, fb, a, dl, lb, sv, vc] = await Promise.all([
-      apiFetch("/api/admin/dashboard").then((x) => x.json()),
-      apiFetch("/api/admin/joins").then((x) => x.json()),
-      apiFetch("/api/admin/rooms").then((x) => x.json()),
-      apiFetch(`/api/admin/guests?q=${encodeURIComponent(f.guestQuery)}`).then((x) => x.json()),
-      apiFetch(`/api/admin/users?q=${encodeURIComponent(f.userQuery)}`).then((x) => x.json()),
-      apiFetch("/api/admin/matches").then((x) => x.json()),
-      apiFetch(`/api/admin/login-logs?method=${encodeURIComponent(f.logMethod)}&result=${encodeURIComponent(f.logResult)}`).then((x) => x.json()),
-      apiFetch(`/api/admin/feedback?status=${encodeURIComponent(f.fbStatus)}&category=${encodeURIComponent(f.fbCategory)}`).then((x) => x.json()),
-      apiFetch("/api/admin/audit").then((x) => x.json()),
-      apiFetch("/api/admin/downloads").then((x) => x.json()),
-      apiFetch(`/api/admin/leaderboard?game=${encodeURIComponent(lbGame)}&period=${encodeURIComponent(lbPeriod)}`).then((x) => x.json()),
-      apiFetch("/api/admin/servers").then((x) => x.json()),
-      apiFetch("/api/admin/voice").then((x) => x.json()),
+    const safeJson = async (url: string) => {
+      const res = await apiFetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    const results = await Promise.allSettled([
+      safeJson("/api/admin/dashboard"),
+      safeJson("/api/admin/joins"),
+      safeJson("/api/admin/rooms"),
+      safeJson(`/api/admin/guests?q=${encodeURIComponent(f.guestQuery)}`),
+      safeJson(`/api/admin/users?q=${encodeURIComponent(f.userQuery)}`),
+      safeJson("/api/admin/matches"),
+      safeJson(`/api/admin/login-logs?method=${encodeURIComponent(f.logMethod)}&result=${encodeURIComponent(f.logResult)}`),
+      safeJson(`/api/admin/feedback?status=${encodeURIComponent(f.fbStatus)}&category=${encodeURIComponent(f.fbCategory)}`),
+      safeJson("/api/admin/audit"),
+      safeJson("/api/admin/downloads"),
+      safeJson(`/api/admin/leaderboard?game=${encodeURIComponent(lbGame)}&period=${encodeURIComponent(lbPeriod)}`),
+      safeJson("/api/admin/servers"),
+      safeJson("/api/admin/voice"),
     ]);
-    setStats(d);
-    setJoins(j.joins ?? []);
-    setRooms(r.rooms ?? []);
-    setGuests(g.guests ?? []);
-    setUsers(u.users ?? []);
-    setMatches(m.matches ?? []);
-    setLogs(l.logs ?? []);
-    setFeedback(fb.feedback ?? []);
-    setAudit(a.audit ?? []);
-    setDownloads(dl.downloads ?? []);
-    setLbEntries(lb.entries ?? []);
-    setAdminServers(sv.servers ?? []);
-    setAdminVoice(vc.channels ?? []);
+    const val = <T,>(idx: number): T | null =>
+      results[idx]?.status === "fulfilled" ? (results[idx] as PromiseFulfilledResult<T>).value : null;
+
+    const d = val<DashboardStats>(0);
+    const j = val<{ joins?: typeof joins }>(1);
+    const r = val<{ rooms?: typeof rooms }>(2);
+    const g = val<{ guests?: typeof guests }>(3);
+    const u = val<{ users?: typeof users }>(4);
+    const m = val<{ matches?: typeof matches }>(5);
+    const l = val<{ logs?: typeof logs }>(6);
+    const fb = val<{ feedback?: typeof feedback }>(7);
+    const a = val<{ audit?: typeof audit }>(8);
+    const dl = val<{ downloads?: typeof downloads }>(9);
+    const lb = val<{ entries?: typeof lbEntries }>(10);
+    const sv = val<{ servers?: typeof adminServers }>(11);
+    const vc = val<{ channels?: typeof adminVoice }>(12);
+
+    if (d) setStats(d);
+    if (j) setJoins(j.joins ?? []);
+    if (r) setRooms(r.rooms ?? []);
+    if (g) setGuests(g.guests ?? []);
+    if (u) setUsers(u.users ?? []);
+    if (m) setMatches(m.matches ?? []);
+    if (l) setLogs(l.logs ?? []);
+    if (fb) setFeedback(fb.feedback ?? []);
+    if (a) setAudit(a.audit ?? []);
+    if (dl) setDownloads(dl.downloads ?? []);
+    if (lb) setLbEntries(lb.entries ?? []);
+    if (sv) setAdminServers(sv.servers ?? []);
+    if (vc) setAdminVoice(vc.channels ?? []);
   }, [apiFetch, lbGame, lbPeriod]);
 
   useEffect(() => {
