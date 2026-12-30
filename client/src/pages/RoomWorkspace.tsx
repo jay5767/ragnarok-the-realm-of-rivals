@@ -22,6 +22,7 @@ import {
   Smile,
 } from "lucide-react";
 import type { RoomSnapshot } from "@ctp/shared";
+import { useAuth } from "../auth/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { useTheme } from "../context/ThemeContext";
 import { useToast } from "../components/Toast";
@@ -49,9 +50,67 @@ interface RoomWorkspaceProps {
 
 export function RoomWorkspace({ room }: RoomWorkspaceProps) {
   const navigate = useNavigate();
+  const { user, apiFetch } = useAuth();
   const { theme } = useTheme();
   const { showToast } = useToast();
   const { playSound } = useSound();
+  const [friendUserIds, setFriendUserIds] = useState<Set<string>>(() => new Set());
+  const [pendingFriendUserIds, setPendingFriendUserIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    if (!user) {
+      setFriendUserIds(new Set());
+      setPendingFriendUserIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      apiFetch("/api/friends").then((r: Response) => (r.ok ? r.json() : null)),
+      apiFetch("/api/friends/requests").then((r: Response) => (r.ok ? r.json() : null)),
+    ])
+      .then(([friendsData, reqData]) => {
+        if (cancelled) return;
+        const fIds = new Set<string>();
+        const pIds = new Set<string>();
+        for (const f of (friendsData?.friends ?? []) as Array<{ id?: string }>) {
+          if (f.id) fIds.add(f.id);
+        }
+        for (const r of (reqData?.outgoing ?? []) as Array<{ receiverId?: string }>) {
+          if (r.receiverId) pIds.add(r.receiverId);
+        }
+        for (const r of (reqData?.incoming ?? []) as Array<{ senderId?: string }>) {
+          if (r.senderId) pIds.add(r.senderId);
+        }
+        setFriendUserIds(fIds);
+        setPendingFriendUserIds(pIds);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user, apiFetch]);
+
+  const handleAddRoomFriend = useCallback(
+    async (targetUserId: string, nickname: string) => {
+      try {
+        const res = await apiFetch("/api/friends/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetUserId }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (!res.ok || data.ok === false) {
+          showToast(data.error || "Could not send friend request", "error");
+          return;
+        }
+        setPendingFriendUserIds((prev) => new Set(prev).add(targetUserId));
+        showToast(`Friend request sent to ${nickname}`, "success");
+      } catch {
+        showToast("Could not send friend request", "error");
+      }
+    },
+    [apiFetch, showToast]
+  );
   const {
     selectGame,
     updateSettings,
@@ -851,18 +910,37 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
             )}
 
             <div className="space-y-2" data-testid="lobby-player-list">
-              {room.players.map((player) => (
-                <PlayerChip
-                  key={player.id}
-                  player={player}
-                  isSelf={player.id === room.selfId}
-                  canKick={isHost && player.id !== room.selfId}
-                  onKick={async () => {
-                    const res = await kickPlayer(player.id);
-                    if (!res.ok) showToast(res.error, "error");
-                  }}
-                />
-              ))}
+              {room.players.map((player) => {
+                const targetUid = player.userId ?? null;
+                const canAddFriend = Boolean(
+                  user && player.id !== room.selfId && targetUid && targetUid !== user.id
+                );
+                const friendStatus =
+                  targetUid && friendUserIds.has(targetUid)
+                    ? "friend"
+                    : targetUid && pendingFriendUserIds.has(targetUid)
+                      ? "pending"
+                      : "none";
+                return (
+                  <PlayerChip
+                    key={player.id}
+                    player={player}
+                    isSelf={player.id === room.selfId}
+                    canAddFriend={canAddFriend}
+                    friendStatus={friendStatus}
+                    onAddFriend={
+                      canAddFriend && targetUid
+                        ? () => void handleAddRoomFriend(targetUid, player.nickname)
+                        : undefined
+                    }
+                    canKick={isHost && player.id !== room.selfId}
+                    onKick={async () => {
+                      const res = await kickPlayer(player.id);
+                      if (!res.ok) showToast(res.error, "error");
+                    }}
+                  />
+                );
+              })}
               {(() => {
                 const configuredMax = Number(room.settings.maxPlayers);
                 const maxSlots =

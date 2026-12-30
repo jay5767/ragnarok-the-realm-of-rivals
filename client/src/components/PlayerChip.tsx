@@ -1,4 +1,4 @@
-import { Crown, Check, WifiOff, Eye, X } from "lucide-react";
+import { Clock, Crown, Check, UserPlus, WifiOff, Eye, X } from "lucide-react";
 import type { RoomPlayer } from "@ctp/shared";
 import { PlayerAvatar } from "./PlayerAvatar";
 
@@ -10,6 +10,9 @@ interface PlayerChipProps {
   eliminated?: boolean;
   canKick?: boolean;
   onKick?: () => void;
+  canAddFriend?: boolean;
+  friendStatus?: "none" | "pending" | "friend";
+  onAddFriend?: () => void;
   extraBadge?: string;
 }
 
@@ -21,6 +24,9 @@ export function PlayerChip({
   eliminated = false,
   canKick = false,
   onKick,
+  canAddFriend = false,
+  friendStatus = "none",
+  onAddFriend,
   extraBadge,
 }: PlayerChipProps) {
   return (
@@ -75,6 +81,29 @@ export function PlayerChip({
         )}
         {statusIcon === "check" && <Check className="w-4 h-4" aria-label="Done" />}
         {statusIcon === "cross" && <X className="w-4 h-4" aria-label="Missed" />}
+        {canAddFriend && (
+          friendStatus === "friend" ? (
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-emerald-500 bg-emerald-500/10 border border-emerald-500/30">
+              <Check className="w-3 h-3" /> Friends
+            </span>
+          ) : friendStatus === "pending" ? (
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-500 bg-amber-500/10 border border-amber-500/30">
+              <Clock className="w-3 h-3" /> Requested
+            </span>
+          ) : onAddFriend ? (
+            <button
+              type="button"
+              onClick={onAddFriend}
+              data-testid={`add-friend-${player.id}`}
+              aria-label={`Add ${player.nickname} as friend`}
+              title={`Send friend request to ${player.nickname}`}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-300 hover:bg-purple-500/20 transition cursor-pointer"
+            >
+              <UserPlus className="w-3 h-3" />
+              <span>Add Friend</span>
+            </button>
+          ) : null
+        )}
         {canKick && onKick && (
           <button
             type="button"

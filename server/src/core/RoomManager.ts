@@ -84,6 +84,7 @@ export class RoomManager {
   private toPublicPlayer(p: InternalPlayer): RoomPlayer {
     return {
       id: p.id,
+      userId: p.userId ?? null,
       nickname: p.nickname,
       initials: p.initials,
       avatarId: p.avatarId ?? "initials",

@@ -61,6 +61,7 @@ export interface GameMeta {
 
 export interface RoomPlayer {
   id: string;
+  userId?: string | null;
   nickname: string;
   initials: string;
   avatarId?: string;

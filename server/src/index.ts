@@ -1187,6 +1187,7 @@ export function createAppServer() {
       if (!res.ok) return cb({ ok: false, error: res.error });
 
       playerMeta.set(res.player.id, identity);
+      res.player.userId = identity.userId;
       socket.join(res.room.code);
       void (async () => {
         await dataStore.recordJoinEvent({
@@ -1237,6 +1238,7 @@ export function createAppServer() {
       if (!res.ok) return cb({ ok: false, error: res.error });
 
       playerMeta.set(res.player.id, identity);
+      res.player.userId = identity.userId;
       socket.join(res.room.code);
       void (async () => {
         await dataStore.recordJoinEvent({
@@ -1285,6 +1287,7 @@ export function createAppServer() {
       if (!res.ok) return cb({ ok: false, error: res.error });
 
       playerMeta.set(res.player.id, identity);
+      res.player.userId = identity.userId;
       socket.join(res.room.code);
       void (async () => {
         await dataStore.recordJoinEvent({
