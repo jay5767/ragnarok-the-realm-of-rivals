@@ -260,11 +260,6 @@ export function CarromPlay({ room }: GamePlayProps) {
       osc2.connect(g2).connect(c.destination);
       osc2.start(now + 0.045);
       osc2.stop(now + 0.12);
-      g.gain.setValueAtTime(0.3, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-      osc.connect(g).connect(c.destination);
-      osc.start(now);
-      osc.stop(now + 0.17);
     } else {
       const osc = c.createOscillator();
       const g = c.createGain();

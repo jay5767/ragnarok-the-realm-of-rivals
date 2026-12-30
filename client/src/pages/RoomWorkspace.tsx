@@ -355,7 +355,7 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
             </Suspense>
           </ErrorBoundary>
         </div>
-        <LiveGameChat room={room} />
+        <LiveGameChat room={room} floatingBox={isGameFullscreen} />
       </div>
     );
   }
@@ -632,7 +632,7 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
             />
           </div>
         </div>
-        <LiveGameChat room={room} />
+        <LiveGameChat room={room} floatingBox={isGameFullscreen} />
       </div>
     );
   }

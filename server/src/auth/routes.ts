@@ -774,6 +774,7 @@ export function createAuthRouter(deps: {
 
     await store.recordLoginEvent({ method: "admin", result: "success", emailHash: "", ipMasked, reason: "" });
     await store.recordAdminAudit("admin_login_success", "admin_login", ipMasked);
+    emitAdminUpdate("all");
     res.json({ ok: true, adminPath: `/${cfg.adminPath}` });
   });
 

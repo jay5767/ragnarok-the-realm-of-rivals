@@ -187,7 +187,11 @@ export function AdminPage() {
       void loadAll();
     };
     es.onerror = () => setLiveConnected(false);
+    const poll = window.setInterval(() => {
+      void loadAll();
+    }, 15_000);
     return () => {
+      window.clearInterval(poll);
       setLiveConnected(false);
       es.close();
     };

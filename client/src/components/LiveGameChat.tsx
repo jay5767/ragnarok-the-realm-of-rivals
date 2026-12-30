@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
-import { MessageSquare, Send } from "lucide-react";
+import { MessageSquare, Send, X } from "lucide-react";
 import type { RoomSnapshot } from "@ctp/shared";
 import { useSocket } from "../context/SocketContext";
 import { useSound } from "../context/SoundContext";
@@ -12,6 +12,7 @@ import { getCommentTheme, matchDefaultComment } from "../utils/defaultComments";
 
 interface LiveGameChatProps {
   room: RoomSnapshot;
+  floatingBox?: boolean;
 }
 
 const CHAT_ACCENTS = [
@@ -25,13 +26,14 @@ const CHAT_ACCENTS = [
   "#14b8a6",
 ];
 
-export function LiveGameChat({ room }: LiveGameChatProps) {
+export function LiveGameChat({ room, floatingBox = false }: LiveGameChatProps) {
   const { sendChat, sendReaction } = useSocket();
   const { playSound } = useSound();
   const { showToast } = useToast();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [openInFloating, setOpenInFloating] = useState(false);
   const scrollBoxRef = useRef<HTMLDivElement | null>(null);
 
   const playerMap = new Map(room.players.map((p) => [p.id, p]));
@@ -68,9 +70,36 @@ export function LiveGameChat({ room }: LiveGameChatProps) {
     setText("");
   };
 
+  if (floatingBox && !openInFloating) {
+    return (
+      <button
+        type="button"
+        data-testid="floating-game-chat-toggle"
+        onClick={() => setOpenInFloating(true)}
+        aria-label="Open table chat"
+        className="fixed bottom-4 right-4 z-[80] inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-indigo-500/50 bg-[var(--surface)]/95 backdrop-blur-xl text-[var(--text)] shadow-2xl hover:border-indigo-400 transition cursor-pointer"
+      >
+        <MessageSquare className="w-4 h-4 text-indigo-500" />
+        <span className="text-xs font-bold">Chat</span>
+        {room.chat.length > 0 && (
+          <span className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded-full bg-indigo-500 text-white font-bold">
+            {room.chat.length}
+          </span>
+        )}
+      </button>
+    );
+  }
+
   return (
-    <section className="ctp-container pb-10" aria-label="In-game chat">
-      <div className="ctp-card space-y-3">
+    <section
+      className={
+        floatingBox
+          ? "fixed bottom-4 right-4 z-[80] w-[350px] max-w-[calc(100vw-2rem)]"
+          : "ctp-container pb-10"
+      }
+      aria-label="In-game chat"
+    >
+      <div className={`ctp-card space-y-3 ${floatingBox ? "!p-3.5 shadow-2xl bg-[var(--surface)]/95 backdrop-blur-xl" : ""}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-indigo-500" />
@@ -81,7 +110,19 @@ export function LiveGameChat({ room }: LiveGameChatProps) {
               </span>
             )}
           </div>
-          <ReactionBar />
+          <div className="flex items-center gap-1.5">
+            <ReactionBar />
+            {floatingBox && (
+              <button
+                type="button"
+                aria-label="Minimize chat"
+                onClick={() => setOpenInFloating(false)}
+                className="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div
