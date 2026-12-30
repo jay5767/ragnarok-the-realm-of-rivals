@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
@@ -13,6 +13,8 @@ import {
   HelpCircle,
   Link as LinkIcon,
   LogOut,
+  Maximize2,
+  Minimize2,
   Play,
   RotateCcw,
   Send,
@@ -72,6 +74,9 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
   const [switchGameOpen, setSwitchGameOpen] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [hostTransferSecs, setHostTransferSecs] = useState<number | null>(null);
+  const [isGameFullscreen, setIsGameFullscreen] = useState(false);
+  const gameStageRef = useRef<HTMLDivElement | null>(null);
+  const enteredNativeFullscreenRef = useRef(false);
 
   const self = room.players.find((p) => p.id === room.selfId);
   const isHost = Boolean(self?.isHost);
@@ -95,6 +100,70 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
     const id = window.setInterval(update, 500);
     return () => window.clearInterval(id);
   }, [room.hostTransferDeadline, getServerNow]);
+
+  const enterGameFullscreen = useCallback(async () => {
+    setIsGameFullscreen(true);
+    const el = gameStageRef.current;
+    if (el && typeof el.requestFullscreen === "function" && !document.fullscreenElement) {
+      try {
+        await el.requestFullscreen();
+        enteredNativeFullscreenRef.current = true;
+      } catch {
+        enteredNativeFullscreenRef.current = false;
+      }
+    }
+  }, []);
+
+  const exitGameFullscreen = useCallback(async () => {
+    enteredNativeFullscreenRef.current = false;
+    setIsGameFullscreen(false);
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        // Ignore if already exited
+      }
+    }
+  }, []);
+
+  const toggleGameFullscreen = useCallback(() => {
+    if (isGameFullscreen) {
+      void exitGameFullscreen();
+    } else {
+      void enterGameFullscreen();
+    }
+  }, [isGameFullscreen, enterGameFullscreen, exitGameFullscreen]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (document.fullscreenElement === gameStageRef.current) {
+        enteredNativeFullscreenRef.current = true;
+        setIsGameFullscreen(true);
+      } else if (!document.fullscreenElement && enteredNativeFullscreenRef.current) {
+        enteredNativeFullscreenRef.current = false;
+        setIsGameFullscreen(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isGameFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.fullscreenElement) {
+        void exitGameFullscreen();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isGameFullscreen, exitGameFullscreen]);
+
+  useEffect(() => {
+    if (room.status !== "PLAYING" && isGameFullscreen) {
+      void exitGameFullscreen();
+    }
+  }, [room.status, isGameFullscreen, exitGameFullscreen]);
 
   const connectedPlayers = useMemo(
     () => room.players.filter((p) => p.connected),
@@ -207,32 +276,73 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
       );
     }
     return (
-      <div className="space-y-2">
-        <div className="ctp-container pt-2 flex flex-wrap items-center justify-between gap-2">
+      <div
+        ref={gameStageRef}
+        className={
+          isGameFullscreen
+            ? "fixed inset-0 z-[70] bg-[var(--bg)] text-[var(--text)] flex flex-col overflow-hidden"
+            : "space-y-2"
+        }
+      >
+        <div
+          className={
+            isGameFullscreen
+              ? "px-3 py-1.5 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shrink-0"
+              : "ctp-container pt-2 flex flex-wrap items-center justify-between gap-2"
+          }
+        >
           <div className="text-[11px] font-mono text-[var(--muted)]">
             Room <span className="font-bold text-[var(--text)]">{room.code}</span> · {currentGame.name}
           </div>
-          <RoomSocialDock
-            roomCode={room.code}
-            gameId={currentGame.id}
-            gameName={currentGame.name}
-            compact
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <RoomSocialDock
+              roomCode={room.code}
+              gameId={currentGame.id}
+              gameName={currentGame.name}
+              compact
+            />
+            <button
+              type="button"
+              data-testid="game-fullscreen-toggle"
+              onClick={toggleGameFullscreen}
+              aria-label={isGameFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              title={isGameFullscreen ? "Exit Fullscreen (Esc)" : "Fullscreen Mode"}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                isGameFullscreen
+                  ? "bg-purple-600 border-purple-500 text-white hover:bg-purple-500"
+                  : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:border-purple-500/50 hover:bg-purple-500/10"
+              }`}
+            >
+              {isGameFullscreen ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Exit Fullscreen</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>Fullscreen</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
-        <ErrorBoundary key={`${room.code}-${currentGame.id}-play`} fallbackTitle={`${currentGame.name} encountered a display error`}>
-          <Suspense
-            fallback={
-              <div className="ctp-container py-12">
-                <div className="ctp-card py-8 flex flex-col items-center gap-3 text-center text-sm text-[var(--muted)]">
-                  <HelixLoader />
-                  <span>Loading {currentGame.name}...</span>
+        <div className={isGameFullscreen ? "flex-1 min-h-0 overflow-y-auto px-1 sm:px-3 py-2" : ""}>
+          <ErrorBoundary key={`${room.code}-${currentGame.id}-play`} fallbackTitle={`${currentGame.name} encountered a display error`}>
+            <Suspense
+              fallback={
+                <div className="ctp-container py-12">
+                  <div className="ctp-card py-8 flex flex-col items-center gap-3 text-center text-sm text-[var(--muted)]">
+                    <HelixLoader />
+                    <span>Loading {currentGame.name}...</span>
+                  </div>
                 </div>
-              </div>
-            }
-          >
-            <PlayScreen room={room} sendAction={sendGameAction} />
-          </Suspense>
-        </ErrorBoundary>
+              }
+            >
+              <PlayScreen room={room} sendAction={sendGameAction} />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
         <LiveGameChat room={room} />
       </div>
     );
