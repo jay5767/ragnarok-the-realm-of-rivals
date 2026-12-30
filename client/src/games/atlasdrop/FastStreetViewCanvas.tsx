@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronUp, Compass, Navigation } from "lucide-react";
+import { ChevronUp, Compass } from "lucide-react";
 import {
   fetchPanoMeta,
   getDecodedTileFromMemory,
@@ -106,8 +106,6 @@ export function FastStreetViewCanvas({
   const [ready, setReady] = useState(false);
   const [movingStep, setMovingStep] = useState(false);
   const [navLinks, setNavLinks] = useState<Array<{ link: RoadLink; relDeg: number }>>([]);
-  const [yawDegState, setYawDegState] = useState(0);
-  const [cachedStepsCount, setCachedStepsCount] = useState(0);
 
   const moveModeRef = useRef(moveMode);
   moveModeRef.current = moveMode;
@@ -392,7 +390,6 @@ export function FastStreetViewCanvas({
         return { link, relDeg: rel };
       });
       setNavLinks(items);
-      setYawDegState(Math.round(yawDeg));
     }
 
     function drawPano(lp: LivePano, alpha: number) {
@@ -473,9 +470,7 @@ export function FastStreetViewCanvas({
 
       // Preload next 2 hops along connected road links into storage!
       if (moveModeRef.current === "moving") {
-        void preloadRoadNeighbors(meta, yaw, (count) => {
-          if (!destroyed) setCachedStepsCount((prev) => Math.max(prev, count));
-        });
+        void preloadRoadNeighbors(meta, yaw);
       }
     }
 
@@ -864,17 +859,6 @@ export function FastStreetViewCanvas({
               );
             })}
           </div>
-        </div>
-      )}
-
-      {/* Subtle Road Pre-cache + Compass Orientation Pill */}
-      {ready && moveMode === "moving" && (
-        <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-10 hidden sm:inline-flex items-center gap-2 rounded-full bg-black/60 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-bold text-white/80">
-          <Navigation className="w-3 h-3 text-[#4ade80]" style={{ transform: `rotate(${yawDegState}deg)` }} />
-          <span>Click road arrows or W / ↑ to travel fast</span>
-          {cachedStepsCount > 0 && (
-            <span className="text-[#4ade80]">· {cachedStepsCount} steps pre-stored</span>
-          )}
         </div>
       )}
     </div>
