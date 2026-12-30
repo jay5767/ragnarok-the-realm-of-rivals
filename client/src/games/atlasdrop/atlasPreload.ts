@@ -283,7 +283,7 @@ export async function preloadWorldMapTiles(): Promise<void> {
 
 async function searchSingleImage(lat: number, lng: number, radius: number): Promise<string | null> {
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = typeof window !== "undefined" ? window.setTimeout(() => ctrl?.abort(), 4500) : null;
+  const timer = typeof window !== "undefined" ? window.setTimeout(() => ctrl?.abort(), 3000) : null;
   try {
     const body = JSON.stringify([
       ["apiv3", null, null, null, "US", null, null, null, null, null, [[0]]],
@@ -317,12 +317,21 @@ export async function resolvePanoId(lat: number, lng: number): Promise<string | 
   if (pending) return pending;
 
   const job = (async () => {
-    for (const radius of [60, 500, 1200]) {
+    let fallbackPano: string | null = null;
+    for (const radius of [80, 400, 1500, 3500]) {
       const pano = await searchSingleImage(lat, lng, radius);
-      if (pano) {
+      if (!pano) continue;
+      if (!fallbackPano) fallbackPano = pano;
+      // Ensure we land on an outdoor connected road (links.length > 0), not an indoor/static photosphere
+      const meta = await fetchPanoMeta(pano);
+      if (meta && meta.links.length > 0) {
         coordToPanoMem.set(key, pano);
         return pano;
       }
+    }
+    if (fallbackPano) {
+      coordToPanoMem.set(key, fallbackPano);
+      return fallbackPano;
     }
     return null;
   })().finally(() => {

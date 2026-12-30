@@ -136,10 +136,10 @@ export function LiveStreetCamera({
     setZoom((z) => Math.max(1, Math.min(2.8, Number((z + delta).toFixed(2)))));
   };
 
-  // Use real Google Maps Embed gliding Street View for Moving mode (supports
-  // 3D road cursor oval & click-anywhere smooth road gliding just like WorldGuessr).
-  // Use instant WebGL FastStreetViewCanvas for No Move, NMPZ, or when no Maps key exists.
-  const shouldUseGlidingEmbed = Boolean(mapsKey) && moveMode === "moving" && !useEmbedFallback;
+  // Use instant WebGL FastStreetViewCanvas as primary renderer for ALL modes
+  // (pre-cached tiles, smooth road gliding, outdoor road-link filtering, no 3s iframe boot delay).
+  // Google Maps Embed iframe is used only as a fallback if FastStreetViewCanvas fails.
+  const shouldUseGlidingEmbed = useEmbedFallback && Boolean(mapsKey);
 
   if (!shouldUseGlidingEmbed && !useEmbedFallback) {
     return (
