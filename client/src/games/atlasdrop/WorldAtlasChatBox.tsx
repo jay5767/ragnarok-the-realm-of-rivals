@@ -6,10 +6,14 @@ import {
   Eye,
   EyeOff,
   Flag,
+  HeadphoneOff,
+  Headphones,
   MessageSquare,
   Mic,
   MicOff,
+  Radio,
   Send,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -68,7 +72,20 @@ export function WorldAtlasChatBox({
   const { sendChat, sendReaction, reactions } = useSocket();
   const { playSound } = useSound();
   const { showToast } = useToast();
-  const { activeChannel, connState, muted, joiningId, joinChannel, toggleMute } = useVoice();
+  const {
+    activeChannel,
+    connState,
+    muted,
+    deafened,
+    joiningId,
+    joinChannel,
+    toggleMute,
+    toggleDeafen,
+    setMicrophoneEnabled,
+    shortcuts,
+    updateShortcuts,
+    setSettingsOpen,
+  } = useVoice();
 
   const roomVoiceId = `room:${room.code.toUpperCase()}`;
   const isInRoomVoice = activeChannel?.id === roomVoiceId && connState !== ConnectionState.Disconnected;
@@ -205,43 +222,112 @@ export function WorldAtlasChatBox({
           </span>
         </button>
 
+        {isInRoomVoice && shortcuts.pttEnabled ? (
+          <button
+            type="button"
+            onPointerDown={() => void setMicrophoneEnabled(true)}
+            onPointerUp={() => void setMicrophoneEnabled(false)}
+            onPointerLeave={() => void setMicrophoneEnabled(false)}
+            onPointerCancel={() => void setMicrophoneEnabled(false)}
+            data-testid="atlas-mic-btn"
+            title={`Hold to Talk (${shortcuts.pushToTalk})`}
+            aria-label="Hold to Talk"
+            className={`kn-btn-squish inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-extrabold shadow-xl backdrop-blur-md transition-colors cursor-pointer select-none touch-none ${
+              !muted
+                ? "bg-[#144119]/95 border-[#4ade80] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,0.3)]"
+                : "bg-amber-950/90 border-amber-400/60 text-amber-200 hover:border-amber-300"
+            }`}
+          >
+            <Radio className={`w-3.5 h-3.5 ${!muted ? "animate-pulse" : ""}`} />
+            <span className="hidden sm:inline">
+              {!muted ? "Talking..." : `Hold PTT (${shortcuts.pushToTalk})`}
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleMicToggle}
+            disabled={isConnectingVoice}
+            data-testid="atlas-mic-btn"
+            title={
+              isConnectingVoice
+                ? "Connecting voice..."
+                : isInRoomVoice
+                  ? muted
+                    ? "Unmute microphone"
+                    : "Mute microphone"
+                  : "Open mic (Join Room Voice)"
+            }
+            aria-label="Toggle microphone"
+            className={`kn-btn-squish inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-extrabold shadow-xl backdrop-blur-md transition-colors cursor-pointer ${
+              isInRoomVoice && !muted
+                ? "bg-[#144119]/95 border-[#4ade80] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,0.3)]"
+                : isInRoomVoice && muted
+                  ? "bg-rose-950/90 border-rose-400/60 text-rose-200"
+                  : "bg-[#0a180e]/92 border-white/25 text-white hover:border-[#4ade80]"
+            }`}
+          >
+            {isInRoomVoice && !muted ? (
+              <Mic className="w-3.5 h-3.5 animate-pulse" />
+            ) : (
+              <MicOff className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden sm:inline">
+              {isConnectingVoice
+                ? "Joining..."
+                : isInRoomVoice
+                  ? muted
+                    ? "Muted"
+                    : "Mic On"
+                  : "Open Mic"}
+            </span>
+          </button>
+        )}
+
+        {isInRoomVoice && (
+          <>
+            <button
+              type="button"
+              onClick={() => updateShortcuts({ pttEnabled: !shortcuts.pttEnabled })}
+              title={
+                shortcuts.pttEnabled
+                  ? "Switch to Open Mic (Voice Activity)"
+                  : `Enable Push-to-Talk (${shortcuts.pushToTalk})`
+              }
+              aria-label="Toggle Push-to-Talk"
+              className={`kn-btn-squish inline-flex items-center gap-1 min-h-[38px] px-2.5 py-1.5 rounded-full border text-[11px] font-bold shadow-xl backdrop-blur-md transition-colors cursor-pointer ${
+                shortcuts.pttEnabled
+                  ? "bg-amber-500/20 border-amber-400/60 text-amber-200"
+                  : "bg-[#0a180e]/92 border-white/25 text-white/85 hover:text-white"
+              }`}
+            >
+              <span>{shortcuts.pttEnabled ? "PTT On" : "PTT"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleDeafen()}
+              title={deafened ? "Undeafen audio" : "Deafen audio"}
+              aria-label={deafened ? "Undeafen" : "Deafen"}
+              className={`kn-btn-squish inline-flex items-center justify-center min-h-[38px] min-w-[38px] p-1.5 rounded-full border shadow-xl backdrop-blur-md transition-colors cursor-pointer ${
+                deafened
+                  ? "bg-rose-950/90 border-rose-400/60 text-rose-200"
+                  : "bg-[#0a180e]/92 border-white/25 text-white/85 hover:text-white"
+              }`}
+            >
+              {deafened ? <HeadphoneOff className="w-3.5 h-3.5" /> : <Headphones className="w-3.5 h-3.5" />}
+            </button>
+          </>
+        )}
+
         <button
           type="button"
-          onClick={handleMicToggle}
-          disabled={isConnectingVoice}
-          data-testid="atlas-mic-btn"
-          title={
-            isConnectingVoice
-              ? "Connecting voice..."
-              : isInRoomVoice
-                ? muted
-                  ? "Unmute microphone"
-                  : "Mute microphone"
-                : "Open mic (Join Room Voice)"
-          }
-          aria-label="Toggle microphone"
-          className={`kn-btn-squish inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-extrabold shadow-xl backdrop-blur-md transition-colors cursor-pointer ${
-            isInRoomVoice && !muted
-              ? "bg-[#144119]/95 border-[#4ade80] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,0.3)]"
-              : isInRoomVoice && muted
-                ? "bg-rose-950/90 border-rose-400/60 text-rose-200"
-                : "bg-[#0a180e]/92 border-white/25 text-white hover:border-[#4ade80]"
-          }`}
+          onClick={() => setSettingsOpen(true)}
+          title="Mic & Audio Settings (Push-to-Talk, Devices, Volume)"
+          aria-label="Voice & Audio Settings"
+          className="kn-btn-squish inline-flex items-center justify-center min-h-[38px] min-w-[38px] p-1.5 rounded-full border border-white/25 bg-[#0a180e]/92 text-white/85 hover:text-white hover:border-[#4ade80] shadow-xl backdrop-blur-md transition-colors cursor-pointer"
         >
-          {isInRoomVoice && !muted ? (
-            <Mic className="w-3.5 h-3.5 animate-pulse" />
-          ) : (
-            <MicOff className="w-3.5 h-3.5" />
-          )}
-          <span className="hidden sm:inline">
-            {isConnectingVoice
-              ? "Joining..."
-              : isInRoomVoice
-                ? muted
-                  ? "Muted"
-                  : "Mic On"
-                : "Open Mic"}
-          </span>
+          <SlidersHorizontal className="w-3.5 h-3.5" />
         </button>
       </div>
     );
@@ -283,6 +369,45 @@ export function WorldAtlasChatBox({
           >
             {isInRoomVoice && !muted ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
             <span className="hidden sm:inline">{isInRoomVoice ? (muted ? "Muted" : "Live") : "Mic"}</span>
+          </button>
+
+          {isInRoomVoice && (
+            <>
+              <button
+                type="button"
+                onClick={() => updateShortcuts({ pttEnabled: !shortcuts.pttEnabled })}
+                title={shortcuts.pttEnabled ? "Disable Push-to-Talk" : `Enable Push-to-Talk (${shortcuts.pushToTalk})`}
+                aria-label="Toggle Push-to-Talk"
+                className={`px-1.5 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                  shortcuts.pttEnabled
+                    ? "bg-amber-500/25 text-amber-200 border border-amber-400/50"
+                    : "bg-white/10 text-white/80 hover:text-white"
+                }`}
+              >
+                PTT
+              </button>
+              <button
+                type="button"
+                onClick={() => void toggleDeafen()}
+                title={deafened ? "Undeafen" : "Deafen"}
+                aria-label={deafened ? "Undeafen" : "Deafen"}
+                className={`p-1 rounded-md transition-colors cursor-pointer ${
+                  deafened ? "bg-rose-500/25 text-rose-200" : "bg-white/10 text-white/80 hover:text-white"
+                }`}
+              >
+                {deafened ? <HeadphoneOff className="w-3 h-3" /> : <Headphones className="w-3 h-3" />}
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            title="Mic & Audio Settings"
+            aria-label="Voice & Audio Settings"
+            className="p-1 rounded-md bg-white/10 text-white/80 hover:text-white transition-colors cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3 h-3" />
           </button>
 
           <button
