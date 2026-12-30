@@ -190,14 +190,24 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
     ) {
       return "Select at least 1 category to start.";
     }
-    if (connectedPlayers.length < currentGame.minPlayers) {
-      return `Need at least ${currentGame.minPlayers} players to start (${connectedPlayers.length}/${currentGame.minPlayers}).`;
+    const effectiveMinPlayers =
+      currentGame.id === "imposter" && Boolean(room.settings.passThePhone)
+        ? 1
+        : currentGame.minPlayers;
+    if (connectedPlayers.length < effectiveMinPlayers) {
+      return `Need at least ${effectiveMinPlayers} players to start (${connectedPlayers.length}/${effectiveMinPlayers}).`;
     }
     if (connectedPlayers.length > currentGame.maxPlayers) {
       return `Maximum ${currentGame.maxPlayers} players allowed.`;
     }
     return null;
-  }, [connectedPlayers.length, currentGame, room.settings.categories, room.settings.placementTopics]);
+  }, [
+    connectedPlayers.length,
+    currentGame,
+    room.settings.categories,
+    room.settings.placementTopics,
+    room.settings.passThePhone,
+  ]);
 
   const copyText = async (value: string, type: "code" | "link") => {
     const ok = await copyToClipboard(value);
@@ -668,8 +678,8 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
   return (
     <div className="ctp-container py-6 space-y-6">
       {/* Top Bar: Large Room Code + Copy/Share/QR + Actions */}
-      <div className="ctp-card p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex flex-wrap items-center gap-5">
+      <div className="ctp-card p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-wrap items-center gap-5 min-w-0">
           <div
             className="p-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] shrink-0"
             title="Scan to join room"
@@ -689,7 +699,7 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
             </div>
             <div
               data-testid="room-code-display"
-              className="fx-keycap"
+              className="fx-keycap !flex-nowrap whitespace-nowrap"
               role="img"
               aria-label={room.code}
             >
@@ -744,7 +754,7 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 lg:justify-end">
           <RoomSocialDock
             roomCode={room.code}
             gameId={currentGame.id}

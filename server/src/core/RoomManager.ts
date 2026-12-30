@@ -513,19 +513,23 @@ export class RoomManager {
     ) {
       return { ok: false, error: "Select at least 1 word category." };
     }
+    const effectiveMinPlayers =
+      mod.meta.id === "imposter" && Boolean(room.settings.passThePhone)
+        ? 1
+        : mod.meta.minPlayers;
     const configuredMax = Number(room.settings.maxPlayers);
     const effectiveMax =
       Number.isInteger(configuredMax) &&
-      configuredMax >= mod.meta.minPlayers &&
+      configuredMax >= effectiveMinPlayers &&
       configuredMax <= mod.meta.maxPlayers
         ? configuredMax
         : mod.meta.maxPlayers;
     const spectatorsAllowed = room.settings.allowSpectators !== false;
 
-    if (activePlayers.length < mod.meta.minPlayers) {
+    if (activePlayers.length < effectiveMinPlayers) {
       return {
         ok: false,
-        error: `Need at least ${mod.meta.minPlayers} connected player(s) to start.`,
+        error: `Need at least ${effectiveMinPlayers} connected player(s) to start.`,
       };
     }
     if (!spectatorsAllowed && activePlayers.length > effectiveMax) {

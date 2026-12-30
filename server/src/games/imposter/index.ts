@@ -76,6 +76,8 @@ export interface ImposterSettings {
   allowDuplicateClues: boolean;
   voiceMode: boolean;
   voiceSpeakScope: "full_round" | "discussion_only";
+  topicDossierMode?: boolean;
+  passThePhone?: boolean;
 }
 
 export interface ImposterState {
@@ -90,6 +92,8 @@ export interface ImposterState {
   // Secret round data (NEVER exposed directly by viewFor)
   secretWord: ImposterWord;
   secretCategoryName: string;
+  topicWords: string[];
+  passThePhoneDeck?: { word: string; categoryName: string; hint: string; topicWords: string[] }[];
   imposterIds: string[];
   usedWordKeys: string[];
   imposterHistory: Record<string, number>;
@@ -146,6 +150,8 @@ export const imposterSettingsSchema = z.object({
   allowDuplicateClues: z.boolean(),
   voiceMode: z.boolean(),
   voiceSpeakScope: z.enum(["full_round", "discussion_only"]),
+  topicDossierMode: z.boolean().optional().default(false),
+  passThePhone: z.boolean().optional().default(false),
 });
 
 function buildImposterMeta(): GameMeta {
@@ -192,8 +198,22 @@ function buildImposterMeta(): GameMeta {
       allowDuplicateClues: false,
       voiceMode: false,
       voiceSpeakScope: "full_round",
+      topicDossierMode: false,
+      passThePhone: false,
     },
     settingsSchema: [
+      {
+        key: "passThePhone",
+        label: "Pass the Phone (Local Party)",
+        type: "boolean",
+        description: "Play with 3–10 friends on one single device! Allows starting with 1 person in the room.",
+      },
+      {
+        key: "topicDossierMode",
+        label: "16-Word Topic Dossier Grid",
+        type: "boolean",
+        description: "Optional mode: displays a 4x4 grid of 16 words from the category (crew sees secret word highlighted; imposter sees the grid to bluff).",
+      },
       {
         key: "voiceMode",
         label: "Voice Mode (Oral Clues)",
@@ -353,6 +373,46 @@ function pickWordForRound(
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
+function buildTopicWords(categoryName: string, secretWordText: string): string[] {
+  const allCats = getImposterCategories();
+  const cat = allCats.find((c) => c.name === categoryName);
+  const words = new Set<string>([secretWordText]);
+  if (cat) {
+    for (const w of shuffle(cat.words)) {
+      if (words.size >= 16) break;
+      words.add(w.text);
+    }
+  }
+  if (words.size < 16) {
+    for (const c of shuffle(allCats)) {
+      for (const w of shuffle(c.words)) {
+        if (words.size >= 16) break;
+        words.add(w.text);
+      }
+      if (words.size >= 16) break;
+    }
+  }
+  return shuffle(Array.from(words));
+}
+
+function buildPassThePhoneDeck(settings: ImposterSettings, count = 12) {
+  const used = new Set<string>();
+  const deck: { word: string; categoryName: string; hint: string; topicWords: string[] }[] = [];
+  for (let i = 0; i < count; i++) {
+    const picked = pickWordForRound(settings, Array.from(used));
+    used.add(picked.key);
+    deck.push({
+      word: picked.word.text,
+      categoryName: picked.categoryName,
+      hint: picked.word.hint,
+      topicWords: settings.topicDossierMode
+        ? buildTopicWords(picked.categoryName, picked.word.text)
+        : [],
+    });
+  }
+  return deck;
+}
+
 function pickFairImposters(
   activePlayers: RoomPlayer[],
   requestedCount: number,
@@ -440,6 +500,7 @@ function setupRound(
     | "phaseTotalSec"
     | "secretWord"
     | "secretCategoryName"
+    | "topicWords"
     | "imposterIds"
     | "seenRoleIds"
     | "aliveIds"
@@ -474,6 +535,9 @@ function setupRound(
   const poolPlayers = connected.length >= 3 ? connected : prevState.players;
 
   const picked = pickWordForRound(prevState.settings, prevState.usedWordKeys);
+  const topicWords = prevState.settings.topicDossierMode
+    ? buildTopicWords(picked.categoryName, picked.word.text)
+    : [];
   const imposters = pickFairImposters(
     poolPlayers,
     prevState.settings.imposterCount,
@@ -491,10 +555,11 @@ function setupRound(
   return {
     ...prevState,
     phase: "ROLE_REVEAL",
-    phaseDeadline: now + 25_000,
+    phaseDeadline: prevState.settings.passThePhone ? null : now + 25_000,
     phaseTotalSec: 25,
     secretWord: picked.word,
     secretCategoryName: picked.categoryName,
+    topicWords,
     imposterIds: imposters,
     usedWordKeys: [...prevState.usedWordKeys, picked.key],
     imposterHistory: nextHistory,
@@ -908,6 +973,7 @@ export const imposterServerModule: ServerGameModule<ImposterState, ImposterSetti
         round: 1,
         totalRounds: settings.rounds,
         usedWordKeys: [],
+        passThePhoneDeck: settings.passThePhone ? buildPassThePhoneDeck(settings, 12) : undefined,
         imposterHistory: { ...baseScores },
         lastRoundImposters: [],
         scores: { ...baseScores },
@@ -1308,6 +1374,13 @@ export const imposterServerModule: ServerGameModule<ImposterState, ImposterSetti
       clueStyle: state.settings.clueStyle,
       voiceMode: Boolean(state.settings.voiceMode),
       voiceSpeakScope: state.settings.voiceSpeakScope ?? "full_round",
+      topicDossierMode: Boolean(state.settings.topicDossierMode),
+      topicWords: state.settings.topicDossierMode ? state.topicWords : [],
+      passThePhone: Boolean(state.settings.passThePhone),
+      imposterCount: state.settings.imposterCount,
+      imposterClueMode: state.settings.imposterClueMode,
+      discussionTimerSec: state.settings.discussionTimerSec,
+      passThePhoneDeck: state.passThePhoneDeck,
       phase: state.phase,
       phaseDeadline: state.phaseDeadline,
       phaseTotalSec: state.phaseTotalSec,

@@ -50,6 +50,18 @@ interface ImposterClientView {
   clueStyle: "one_word" | "sentence";
   voiceMode: boolean;
   voiceSpeakScope: "full_round" | "discussion_only";
+  topicDossierMode?: boolean;
+  topicWords?: string[];
+  passThePhone?: boolean;
+  imposterCount?: number;
+  imposterClueMode?: "nothing" | "category" | "hint";
+  discussionTimerSec?: number;
+  passThePhoneDeck?: {
+    word: string;
+    categoryName: string;
+    hint: string;
+    topicWords: string[];
+  }[];
   phase:
     | "ROLE_REVEAL"
     | "CLUES"
@@ -137,6 +149,8 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
   const isInRoomVoice = activeChannel?.id === roomVoiceId && connState === ConnectionState.Connected;
 
   const [tapRevealed, setTapRevealed] = useState(false);
+  const [peekPillHeld, setPeekPillHeld] = useState(false);
+  const [dossierOpen, setDossierOpen] = useState(true);
   const [clueInput, setClueInput] = useState("");
   const [clueError, setClueError] = useState<string | null>(null);
   const [submittingClue, setSubmittingClue] = useState(false);
@@ -219,12 +233,28 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
     setMicrophoneEnabled,
   ]);
 
-  // Play custom victory sound ONLY at the end of the entire Imposter match
+  // Play role reveal music right as the game starts (Round 1 ROLE_REVEAL),
+  // and play victory music ONLY at the end of the entire Imposter match.
   useEffect(() => {
     if (!view) return;
     if (view.phase === "ROLE_REVEAL" && view.round === 1) {
       crewWinPlayedRoundRef.current = null;
-      roleRevealPlayedRef.current = false;
+      if (!roleRevealPlayedRef.current) {
+        try {
+          const audio = new Audio("/sounds/imposter-role-reveal.mp3");
+          audio.volume = 0.55;
+          void audio
+            .play()
+            .then(() => {
+              roleRevealPlayedRef.current = true;
+            })
+            .catch(() => {
+              // Autoplay blocked; will play on first role-card hold/touch
+            });
+        } catch {
+          // ignore
+        }
+      }
       return;
     }
     const isFinalOutcome =
@@ -320,66 +350,230 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
     voteTally.set(v.targetId, (voteTally.get(v.targetId) ?? 0) + 1);
   }
 
+  if (view.passThePhone) {
+    return (
+      <PassThePhoneImposter
+        view={view}
+        onLeave={async () => {
+          await leaveRoom();
+          window.location.href = "/";
+        }}
+        onOpenHowTo={() => setHowToOpen(true)}
+        howToOpen={howToOpen}
+        onCloseHowTo={() => setHowToOpen(false)}
+        gameMeta={gameMeta}
+      />
+    );
+  }
+
+  const stepperItems: { key: string; label: string; active: boolean; done: boolean }[] = [
+    {
+      key: "ROLE_REVEAL",
+      label: "Role",
+      active: view.phase === "ROLE_REVEAL",
+      done: view.phase !== "ROLE_REVEAL",
+    },
+    {
+      key: "CLUES",
+      label: "Clues",
+      active: view.phase === "CLUES",
+      done:
+        view.phase === "DISCUSSION" ||
+        view.phase === "VOTING" ||
+        view.phase === "VOTE_REVEAL" ||
+        view.phase === "IMPOSTER_GUESS" ||
+        view.phase === "ROUND_RESULT",
+    },
+    {
+      key: "DISCUSSION",
+      label: "Debate",
+      active: view.phase === "DISCUSSION",
+      done:
+        view.phase === "VOTING" ||
+        view.phase === "VOTE_REVEAL" ||
+        view.phase === "IMPOSTER_GUESS" ||
+        view.phase === "ROUND_RESULT",
+    },
+    {
+      key: "VOTING",
+      label: "Vote",
+      active:
+        view.phase === "VOTING" ||
+        view.phase === "VOTE_REVEAL" ||
+        view.phase === "IMPOSTER_GUESS",
+      done: view.phase === "ROUND_RESULT",
+    },
+  ];
+
+  const triggerRoleRevealAudio = () => {
+    if (view.round === 1 && !roleRevealPlayedRef.current) {
+      roleRevealPlayedRef.current = true;
+      try {
+        const audio = new Audio("/sounds/imposter-role-reveal.mp3");
+        audio.volume = 0.55;
+        void audio.play().catch(() => {});
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   return (
     <div className="ctp-container py-6 space-y-6">
       {/* Detective Mystery Banner Header */}
-      <div className="rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-violet-500/5 to-rose-500/10 p-5 flex items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular uppercase tracking-wider">
-            <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-semibold">
-              Imposter
-            </span>
-            <span className="text-[var(--muted)]">
-              Round {view.round} of {view.totalRounds}
-            </span>
-            <span className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
-              {view.voiceMode ? "Voice Mode" : isSentenceMode ? "Sentence Mode" : "One-Word Mode"}
-            </span>
-            {view.phase === "CLUES" && (
-              <span className="text-[var(--muted)]">
-                · Pass {view.currentPass}/{view.totalPasses}
+      <div className="rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-violet-500/5 to-rose-500/10 p-5 flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular uppercase tracking-wider">
+              <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-semibold">
+                Imposter
               </span>
+              <span className="text-[var(--muted)]">
+                Round {view.round} of {view.totalRounds}
+              </span>
+              <span className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
+                {view.voiceMode ? "Voice Mode" : isSentenceMode ? "Sentence Mode" : "One-Word Mode"}
+              </span>
+              {view.topicDossierMode && (
+                <span className="px-2 py-0.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-semibold">
+                  16-Word Dossier
+                </span>
+              )}
+              {view.phase === "CLUES" && (
+                <span className="text-[var(--muted)]">
+                  · Pass {view.currentPass}/{view.totalPasses}
+                </span>
+              )}
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {PHASE_TITLES[view.phase]}
+            </h1>
+            {view.isEjected && (
+              <p className="text-xs text-rose-500 font-medium">
+                You were ejected — spectating until next round.
+              </p>
             )}
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {PHASE_TITLES[view.phase]}
-          </h1>
-          {view.isEjected && (
-            <p className="text-xs text-rose-500 font-medium">
-              You were ejected — spectating until next round.
-            </p>
-          )}
+
+          <div className="flex items-center gap-2 shrink-0">
+            {view.phase !== "ROLE_REVEAL" &&
+              view.phase !== "ROUND_RESULT" &&
+              view.role !== "spectator" && (
+                <button
+                  type="button"
+                  data-testid="hold-to-peek-role-pill"
+                  onPointerDown={() => setPeekPillHeld(true)}
+                  onPointerUp={() => setPeekPillHeld(false)}
+                  onPointerLeave={() => setPeekPillHeld(false)}
+                  onPointerCancel={() => setPeekPillHeld(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") setPeekPillHeld(true);
+                  }}
+                  onKeyUp={() => setPeekPillHeld(false)}
+                  className="select-none touch-none px-3 py-2 rounded-xl border border-indigo-500/45 bg-indigo-500/15 hover:bg-indigo-500/25 text-xs font-semibold text-indigo-700 dark:text-indigo-200 transition cursor-pointer"
+                >
+                  Hold to Peek Role
+                </button>
+              )}
+            {view.phaseDeadline && (
+              <CountdownRing
+                deadline={view.phaseDeadline}
+                totalSeconds={view.phaseTotalSec}
+                size={64}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => setHowToOpen(true)}
+              aria-label="How to Play"
+              className="ctp-btn-secondary min-h-[44px] min-w-[44px] p-0"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await leaveRoom();
+                window.location.href = "/";
+              }}
+              aria-label="Leave room"
+              className="ctp-btn-secondary min-h-[44px] min-w-[44px] p-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          {view.phaseDeadline && (
-            <CountdownRing
-              deadline={view.phaseDeadline}
-              totalSeconds={view.phaseTotalSec}
-              size={64}
-            />
-          )}
-          <button
-            type="button"
-            onClick={() => setHowToOpen(true)}
-            aria-label="How to Play"
-            className="ctp-btn-secondary min-h-[44px] min-w-[44px] p-0"
-          >
-            <HelpCircle className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              await leaveRoom();
-              window.location.href = "/";
-            }}
-            aria-label="Leave room"
-            className="ctp-btn-secondary min-h-[44px] min-w-[44px] p-0"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+        {/* 4-Step Phase Stepper */}
+        <div className="flex items-center gap-2 pt-1 border-t border-indigo-500/15 overflow-x-auto">
+          {stepperItems.map((step, i) => (
+            <div key={step.key} className="flex items-center gap-2 shrink-0">
+              <div
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition ${
+                  step.active
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : step.done
+                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                    : "bg-[var(--bg)]/60 text-[var(--muted)] border border-[var(--border)]"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    step.active ? "bg-white" : step.done ? "bg-emerald-400" : "bg-[var(--muted)]/50"
+                  }`}
+                />
+                <span>{step.label}</span>
+              </div>
+              {i < stepperItems.length - 1 && (
+                <span className="text-[var(--muted)]/40 text-xs">→</span>
+              )}
+            </div>
+          ))}
         </div>
       </div>
+
+      {/* Hold-to-Peek Floating Role Overlay during Clues / Debate / Voting */}
+      {peekPillHeld && view.role !== "spectator" && (
+        <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div
+            className={`max-w-sm w-full rounded-2xl p-6 text-center space-y-3 border-2 shadow-2xl ${
+              view.role === "imposter"
+                ? "border-rose-500 bg-slate-950 text-white"
+                : "border-emerald-500 bg-slate-950 text-white"
+            }`}
+          >
+            <div className="text-[11px] font-mono-tabular uppercase tracking-[0.2em] text-slate-400">
+              Private Briefing · Release to Hide
+            </div>
+            {view.role === "crew" ? (
+              <>
+                <div className="text-xs font-semibold text-emerald-300">
+                  Category: {view.categoryName}
+                </div>
+                <div className="text-3xl font-bold tracking-tight text-white">
+                  {view.secretWord}
+                </div>
+                <p className="text-xs text-slate-300">Crewmate — protect the secret word.</p>
+              </>
+            ) : (
+              <>
+                <div className="text-3xl font-bold tracking-tight text-rose-400">
+                  IMPOSTER
+                </div>
+                {view.categoryName && (
+                  <div className="text-xs font-semibold text-amber-300">
+                    Category: {view.categoryName}
+                  </div>
+                )}
+                {view.hint && (
+                  <div className="text-xs text-slate-200">Hint: {view.hint}</div>
+                )}
+                <p className="text-xs text-slate-300">Blend in and figure out the word.</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Voice Mode Bar */}
       {view.voiceMode && (
@@ -452,7 +646,19 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
       )}
 
       {/* Centered Focal Workspace */}
-      <main className="min-h-[360px] flex flex-col justify-center">
+      <main className="min-h-[360px] flex flex-col justify-center space-y-5">
+        {view.topicDossierMode &&
+          view.topicWords &&
+          view.topicWords.length > 0 &&
+          (view.phase === "CLUES" || view.phase === "DISCUSSION") && (
+            <TopicDossierGrid
+              categoryName={view.categoryName}
+              words={view.topicWords}
+              secretWord={view.secretWord}
+              open={dossierOpen}
+              onToggle={() => setDossierOpen((v) => !v)}
+            />
+          )}
         {view.phase === "ROLE_REVEAL" && (
           <div className="max-w-md w-full mx-auto space-y-5 text-center">
             {view.roundWinReason && (
@@ -463,25 +669,25 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
 
             <button
               type="button"
-              onClick={() => {
-                setTapRevealed((v) => {
-                  const next = !v;
-                  if (next && view.round === 1 && !roleRevealPlayedRef.current) {
-                    roleRevealPlayedRef.current = true;
-                    try {
-                      const audio = new Audio("/sounds/imposter-role-reveal.mp3");
-                      audio.volume = 0.55;
-                      void audio.play().catch(() => {});
-                    } catch {
-                      // ignore
-                    }
-                  }
-                  return next;
-                });
+              data-testid="role-hold-to-peek-card"
+              onPointerDown={() => {
+                triggerRoleRevealAudio();
+                setTapRevealed(true);
               }}
-              aria-label="Reveal secret role card"
+              onPointerUp={() => setTapRevealed(false)}
+              onPointerLeave={() => setTapRevealed(false)}
+              onPointerCancel={() => setTapRevealed(false)}
+              onKeyDown={(e) => {
+                if (e.key === " " || e.key === "Enter") {
+                  e.preventDefault();
+                  triggerRoleRevealAudio();
+                  setTapRevealed(true);
+                }
+              }}
+              onKeyUp={() => setTapRevealed(false)}
+              aria-label="Hold to peek secret role card"
               style={{ perspective: "1200px" }}
-              className="w-full block text-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text)] rounded-2xl"
+              className="w-full block text-center cursor-pointer select-none touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text)] rounded-2xl"
             >
               <motion.div
                 key={cardRevealed ? `revealed-${view.role}-${view.round}` : `sealed-${view.round}`}
@@ -520,10 +726,10 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
                       </div>
                     </div>
                     <div className="text-lg font-semibold">
-                      Tap to reveal your dossier
+                      Hold to peek your dossier
                     </div>
                     <p className="text-xs text-[var(--muted)] max-w-[260px]">
-                      Keep your screen hidden from people nearby.
+                      Press and hold to view your secret word. Release to hide immediately.
                     </p>
                   </>
                 ) : view.role === "crew" ? (
@@ -1411,6 +1617,419 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
         <HowToPlayModal
           open={howToOpen}
           onClose={() => setHowToOpen(false)}
+          gameName={gameMeta.name}
+          info={gameMeta.howToPlay}
+        />
+      )}
+    </div>
+  );
+}
+
+function TopicDossierGrid({
+  categoryName,
+  words,
+  secretWord,
+  open,
+  onToggle,
+}: {
+  categoryName: string | null;
+  words: string[];
+  secretWord: string | null;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div
+      data-testid="topic-dossier-grid"
+      className="rounded-2xl border border-emerald-500/35 bg-[var(--surface)] p-4 space-y-3"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-mono-tabular uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">
+            Topic Dossier
+          </span>
+          {categoryName && (
+            <span className="text-sm font-semibold text-[var(--text)]">{categoryName}</span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onToggle}
+          className="text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] px-2 py-1 rounded-lg border border-[var(--border)]"
+        >
+          {open ? "Hide Grid" : "Show 16 Words"}
+        </button>
+      </div>
+      {open && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {words.map((w, idx) => {
+            const isSecret = Boolean(secretWord && w.toLowerCase() === secretWord.toLowerCase());
+            return (
+              <div
+                key={`${w}-${idx}`}
+                className={`rounded-xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-center border transition ${
+                  isSecret
+                    ? "bg-emerald-600 text-white border-emerald-500 shadow-sm"
+                    : "bg-[var(--bg)] text-[var(--text)] border-[var(--border)]"
+                }`}
+              >
+                {w}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PassThePhoneImposter({
+  view,
+  onLeave,
+  onOpenHowTo,
+  howToOpen,
+  onCloseHowTo,
+  gameMeta,
+}: {
+  view: ImposterClientView;
+  onLeave: () => Promise<void>;
+  onOpenHowTo: () => void;
+  howToOpen: boolean;
+  onCloseHowTo: () => void;
+  gameMeta?: GamePlayProps["room"]["availableGames"][number];
+}) {
+  const [names, setNames] = useState<string[]>(["Player 1", "Player 2", "Player 3", "Player 4"]);
+  const [stage, setStage] = useState<"setup" | "deal" | "timer" | "reveal">("setup");
+  const [deckIdx, setDeckIdx] = useState(0);
+  const [turnIdx, setTurnIdx] = useState(0);
+  const [holdingCard, setHoldingCard] = useState(false);
+  const [hasPeekedPlayer, setHasPeekedPlayer] = useState(false);
+  const [imposterIndices, setImposterIndices] = useState<number[]>([]);
+  const [starterIdx, setStarterIdx] = useState(0);
+  const [secsLeft, setSecsLeft] = useState(Math.max(60, view.discussionTimerSec || 180));
+  const [paused, setPaused] = useState(false);
+
+  const deck = view.passThePhoneDeck && view.passThePhoneDeck.length > 0
+    ? view.passThePhoneDeck
+    : [
+        {
+          word: view.secretWord ?? "Cinema",
+          categoryName: view.categoryName ?? "General",
+          hint: view.hint ?? "Popular topic",
+          topicWords: view.topicWords ?? [],
+        },
+      ];
+  const card = deck[deckIdx % deck.length];
+  const cleanNames = names.map((n, i) => n.trim() || `Player ${i + 1}`);
+
+  useEffect(() => {
+    if (stage !== "timer" || paused || secsLeft <= 0) return;
+    const id = window.setInterval(() => {
+      setSecsLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [stage, paused, secsLeft]);
+
+  const dealRound = (nextDeckIdx = deckIdx) => {
+    const count = Math.min(view.imposterCount ?? 1, Math.max(1, Math.floor(cleanNames.length / 3)));
+    const pool = cleanNames.map((_, i) => i);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    setDeckIdx(nextDeckIdx);
+    setImposterIndices(pool.slice(0, count));
+    setStarterIdx(Math.floor(Math.random() * cleanNames.length));
+    setTurnIdx(0);
+    setHoldingCard(false);
+    setHasPeekedPlayer(false);
+    setSecsLeft(Math.max(60, view.discussionTimerSec || 180));
+    setPaused(false);
+    setStage("deal");
+    try {
+      const audio = new Audio("/sounds/imposter-role-reveal.mp3");
+      audio.volume = 0.55;
+      void audio.play().catch(() => {});
+    } catch {
+      // ignore
+    }
+  };
+
+  const isCurrentImposter = imposterIndices.includes(turnIdx);
+  const mm = String(Math.floor(secsLeft / 60)).padStart(2, "0");
+  const ss = String(secsLeft % 60).padStart(2, "0");
+
+  return (
+    <div className="ctp-container py-6 space-y-6">
+      <div className="rounded-xl border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-violet-500/5 to-rose-500/10 p-5 flex items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular uppercase tracking-wider">
+            <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-semibold">
+              Imposter · Pass the Phone
+            </span>
+            {view.topicDossierMode && (
+              <span className="px-2 py-0.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-semibold">
+                16-Word Dossier
+              </span>
+            )}
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {stage === "setup"
+              ? "Local Party Setup"
+              : stage === "deal"
+              ? `Pass to ${cleanNames[turnIdx]}`
+              : stage === "timer"
+              ? "Clues & Debate"
+              : "Imposter Reveal"}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenHowTo}
+            aria-label="How to Play"
+            className="ctp-btn-secondary min-h-[44px] min-w-[44px] p-0"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void onLeave()}
+            aria-label="Leave room"
+            className="ctp-btn-secondary min-h-[44px] min-w-[44px] p-0"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {stage === "setup" && (
+        <div className="max-w-lg mx-auto ctp-card p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Local Players ({names.length}/10)</h2>
+            {names.length < 10 && (
+              <button
+                type="button"
+                onClick={() => setNames((prev) => [...prev, `Player ${prev.length + 1}`])}
+                className="ctp-btn-secondary !py-1.5 !px-3 text-xs"
+              >
+                + Add Player
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {names.map((name, idx) => (
+              <div key={idx} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={name}
+                  maxLength={18}
+                  onChange={(e) => {
+                    const next = [...names];
+                    next[idx] = e.target.value;
+                    setNames(next);
+                  }}
+                  className="ctp-input !py-2 text-sm"
+                  placeholder={`Player ${idx + 1}`}
+                />
+                {names.length > 3 && (
+                  <button
+                    type="button"
+                    aria-label={`Remove Player ${idx + 1}`}
+                    onClick={() => setNames((prev) => prev.filter((_, i) => i !== idx))}
+                    className="px-2.5 py-2 rounded-lg border border-[var(--border)] text-xs text-rose-500 hover:bg-rose-500/10"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            data-testid="pass-phone-deal-btn"
+            onClick={() => dealRound(0)}
+            className="ctp-btn-primary w-full"
+          >
+            Deal Roles ({cleanNames.length} Players)
+          </button>
+        </div>
+      )}
+
+      {stage === "deal" && (
+        <div className="max-w-md mx-auto space-y-5 text-center">
+          <div className="text-xs font-mono-tabular uppercase tracking-wider text-[var(--muted)]">
+            Player {turnIdx + 1} of {cleanNames.length}
+          </div>
+          <button
+            type="button"
+            data-testid="pass-phone-hold-card"
+            onPointerDown={() => {
+              setHoldingCard(true);
+              setHasPeekedPlayer(true);
+            }}
+            onPointerUp={() => setHoldingCard(false)}
+            onPointerLeave={() => setHoldingCard(false)}
+            onPointerCancel={() => setHoldingCard(false)}
+            onKeyDown={(e) => {
+              if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                setHoldingCard(true);
+                setHasPeekedPlayer(true);
+              }
+            }}
+            onKeyUp={() => setHoldingCard(false)}
+            className={`w-full rounded-2xl p-7 min-h-[260px] border-2 flex flex-col items-center justify-center gap-3 select-none touch-none cursor-pointer transition ${
+              !holdingCard
+                ? "border-indigo-500/45 bg-gradient-to-br from-indigo-500/12 via-violet-500/8 to-slate-500/10"
+                : isCurrentImposter
+                ? "border-rose-500 bg-gradient-to-b from-rose-500/20 to-orange-500/10"
+                : "border-emerald-500 bg-gradient-to-b from-emerald-500/20 to-teal-500/10"
+            }`}
+          >
+            {!holdingCard ? (
+              <>
+                <span className="text-[10px] font-mono-tabular uppercase tracking-[0.25em] px-2.5 py-1 rounded-full border border-indigo-500/35 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 font-semibold">
+                  {cleanNames[turnIdx]} · Eyes Only
+                </span>
+                <EyeOff className="w-8 h-8 text-indigo-500" />
+                <div className="text-lg font-semibold">Hold to Peek Role</div>
+                <p className="text-xs text-[var(--muted)]">Release before passing the phone.</p>
+              </>
+            ) : isCurrentImposter ? (
+              <>
+                <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-rose-500/20 text-rose-600 dark:text-rose-300">
+                  Imposter
+                </span>
+                <div className="text-3xl font-bold text-rose-500">YOU ARE THE IMPOSTER</div>
+                {view.imposterClueMode !== "nothing" && (
+                  <div className="text-sm font-medium text-[var(--text)]">
+                    Category: <span className="font-bold">{card.categoryName}</span>
+                  </div>
+                )}
+                {view.imposterClueMode === "hint" && (
+                  <div className="text-xs text-[var(--muted)]">Hint: {card.hint}</div>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                  Crewmate · {card.categoryName}
+                </span>
+                <div className="text-3xl font-bold">{card.word}</div>
+                <p className="text-xs text-[var(--muted)]">Give subtle clues to prove you know it.</p>
+              </>
+            )}
+          </button>
+
+          {holdingCard && view.topicDossierMode && card.topicWords.length > 0 && (
+            <TopicDossierGrid
+              categoryName={card.categoryName}
+              words={card.topicWords}
+              secretWord={isCurrentImposter ? null : card.word}
+              open={true}
+              onToggle={() => {}}
+            />
+          )}
+
+          <button
+            type="button"
+            disabled={!hasPeekedPlayer}
+            onClick={() => {
+              setHoldingCard(false);
+              setHasPeekedPlayer(false);
+              if (turnIdx + 1 < cleanNames.length) {
+                setTurnIdx((t) => t + 1);
+              } else {
+                setStage("timer");
+              }
+            }}
+            className="ctp-btn-primary w-full"
+          >
+            {turnIdx + 1 < cleanNames.length
+              ? `Hide & Pass to ${cleanNames[turnIdx + 1]}`
+              : "Start Discussion Timer"}
+          </button>
+        </div>
+      )}
+
+      {stage === "timer" && (
+        <div className="max-w-lg mx-auto space-y-5 text-center">
+          <div className="ctp-card p-8 space-y-4">
+            <div className="text-xs font-mono-tabular uppercase tracking-wider text-indigo-500 font-bold">
+              {cleanNames[starterIdx]} gives the first clue!
+            </div>
+            <div className="text-6xl font-bold font-mono-tabular tracking-tight">
+              {mm}:{ss}
+            </div>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setPaused((p) => !p)}
+                className="ctp-btn-secondary px-5"
+              >
+                {paused ? "Resume" : "Pause"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStage("reveal")}
+                className="ctp-btn-primary px-6"
+              >
+                Vote & Reveal
+              </button>
+            </div>
+          </div>
+          {view.topicDossierMode && card.topicWords.length > 0 && (
+            <TopicDossierGrid
+              categoryName={card.categoryName}
+              words={card.topicWords}
+              secretWord={null}
+              open={true}
+              onToggle={() => {}}
+            />
+          )}
+        </div>
+      )}
+
+      {stage === "reveal" && (
+        <div className="max-w-lg mx-auto ctp-card p-6 space-y-5 text-center">
+          <div className="space-y-1">
+            <div className="text-xs font-mono-tabular uppercase tracking-wider text-[var(--muted)]">
+              Secret Word ({card.categoryName})
+            </div>
+            <div className="text-3xl font-bold text-emerald-500">{card.word}</div>
+          </div>
+          <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 space-y-1">
+            <div className="text-xs font-mono-tabular uppercase tracking-wider text-rose-500 font-bold">
+              The Imposter{imposterIndices.length > 1 ? "s" : ""}
+            </div>
+            <div className="text-xl font-bold">
+              {imposterIndices.map((i) => cleanNames[i]).join(", ")}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => dealRound(deckIdx + 1)}
+              className="ctp-btn-primary flex-1"
+            >
+              Next Round
+            </button>
+            <button
+              type="button"
+              onClick={() => setStage("setup")}
+              className="ctp-btn-secondary flex-1"
+            >
+              Edit Players
+            </button>
+          </div>
+        </div>
+      )}
+
+      {gameMeta && (
+        <HowToPlayModal
+          open={howToOpen}
+          onClose={onCloseHowTo}
           gameName={gameMeta.name}
           info={gameMeta.howToPlay}
         />
