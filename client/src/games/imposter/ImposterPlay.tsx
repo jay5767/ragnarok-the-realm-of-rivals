@@ -989,20 +989,32 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
                 </>
               ) : (
                 <div className="flex items-center justify-between gap-3 py-1">
-                  <div>
-                    <div className="text-xs uppercase tracking-wider text-[var(--muted)]">
-                      On the Spot
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className="ld-dna text-indigo-500 dark:text-indigo-400 scale-[0.72] origin-left shrink-0"
+                      aria-hidden="true"
+                    >
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
                     </div>
-                    <div className="text-xl font-semibold">
-                      {activePlayer?.nickname ?? "Player"}
-                      {view.typingPlayerId === view.activePlayerId && (
-                        <span className="ml-2 text-xs font-mono-tabular text-indigo-500">
-                          writing evidence...
-                        </span>
-                      )}
+                    <div className="min-w-0">
+                      <div className="text-xs uppercase tracking-wider text-[var(--muted)]">
+                        On the Spot
+                      </div>
+                      <div className="text-xl font-semibold truncate">
+                        {activePlayer?.nickname ?? "Player"}
+                        {view.typingPlayerId === view.activePlayerId && (
+                          <span className="ml-2 text-xs font-mono-tabular text-indigo-500">
+                            writing evidence...
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-xs font-mono-tabular text-[var(--muted)]">
+                  <div className="text-xs font-mono-tabular text-[var(--muted)] shrink-0">
                     Pass {view.currentPass} / {view.totalPasses}
                   </div>
                 </div>

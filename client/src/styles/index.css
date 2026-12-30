@@ -1576,3 +1576,43 @@ html[data-performance-mode="true"] .group:hover .group-hover\:translate-x-2 {
 @keyframes ld-clock-spin {
   to { transform: rotate(360deg); }
 }
+
+/* 73 Genome — crossing DNA strands */
+.ld-dna {
+  display: flex;
+  gap: 8px;
+}
+.ld-dna i {
+  position: relative;
+  width: 8px;
+  height: 36px;
+}
+.ld-dna i::before,
+.ld-dna i::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink, currentColor);
+  animation: dna 1.4s ease-in-out infinite;
+}
+.ld-dna i::after {
+  opacity: .4;
+}
+.ld-dna i:nth-child(1)::before { animation-delay: 0s; }
+.ld-dna i:nth-child(1)::after  { animation-delay: -.7s; }
+.ld-dna i:nth-child(2)::before { animation-delay: -.15s; }
+.ld-dna i:nth-child(2)::after  { animation-delay: -.85s; }
+.ld-dna i:nth-child(3)::before { animation-delay: -.3s; }
+.ld-dna i:nth-child(3)::after  { animation-delay: -1s; }
+.ld-dna i:nth-child(4)::before { animation-delay: -.45s; }
+.ld-dna i:nth-child(4)::after  { animation-delay: -1.15s; }
+.ld-dna i:nth-child(5)::before { animation-delay: -.6s; }
+.ld-dna i:nth-child(5)::after  { animation-delay: -1.3s; }
+@keyframes dna {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(28px); }
+}
