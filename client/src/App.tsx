@@ -37,6 +37,7 @@ const AchievementsPage = lazy(() => import("./pages/AchievementsPage").then((m) 
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const PublicProfilePage = lazy(() => import("./pages/PublicProfilePage").then((m) => ({ default: m.PublicProfilePage })));
 const GameDetailPage = lazy(() => import("./pages/GameDetailPage").then((m) => ({ default: m.GameDetailPage })));
+const AtlasMapsPage = lazy(() => import("./pages/AtlasMapsPage").then((m) => ({ default: m.AtlasMapsPage })));
 
 const ProfilePage = lazy(() => import("./auth/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const PrivacyPage = lazy(() => import("./auth/PrivacyPage").then((m) => ({ default: m.PrivacyPage })));
@@ -65,11 +66,18 @@ registerAllClientGames();
 
 function AppShell() {
   const location = useLocation();
-  const { connected } = useSocket();
+  const { connected, room } = useSocket();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showReconnectBanner, setShowReconnectBanner] = useState(false);
+  const isWorldAtlasPlaying = Boolean(
+    location.pathname.startsWith("/r/") &&
+      room?.selectedGameId === "atlas-drop" &&
+      room?.status === "PLAYING"
+  );
   const hideSidebar =
-    location.pathname.startsWith("/r/") || location.pathname.startsWith("/join");
+    isWorldAtlasPlaying ||
+    location.pathname.startsWith("/r/") ||
+    location.pathname.startsWith("/join");
 
   useEffect(() => {
     setMobileSidebarOpen(false);
@@ -86,8 +94,10 @@ function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text)]">
-      <Header onOpenSidebar={hideSidebar ? undefined : () => setMobileSidebarOpen(true)} />
-      {showReconnectBanner && !connected && (
+      {!isWorldAtlasPlaying && (
+        <Header onOpenSidebar={hideSidebar ? undefined : () => setMobileSidebarOpen(true)} />
+      )}
+      {!isWorldAtlasPlaying && showReconnectBanner && !connected && (
         <div
           role="status"
           aria-live="polite"
@@ -135,6 +145,7 @@ function AppShell() {
                 <Route path="/groups" element={<Navigate to="/friends?tab=groups" replace />} />
                 <Route path="/groups/:groupId" element={<GroupDetailPage />} />
                 <Route path="/games/:gameId" element={<GameDetailPage />} />
+                <Route path="/maps" element={<AtlasMapsPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/profile/:userId" element={<PublicProfilePage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
@@ -146,10 +157,10 @@ function AppShell() {
           </ErrorBoundary>
         </main>
       </div>
-      <Footer />
-      <FloatingVoiceBar />
+      {!isWorldAtlasPlaying && <Footer />}
+      {!isWorldAtlasPlaying && <FloatingVoiceBar />}
       <VoiceSettingsModal />
-      <ReactionStageOverlay />
+      {!isWorldAtlasPlaying && <ReactionStageOverlay />}
       <RoomInviteBanner />
       <LoginModal />
     </div>

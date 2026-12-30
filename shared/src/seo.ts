@@ -261,6 +261,33 @@ export function getRouteSeoMeta(rawPathname: string): RouteSeoMeta {
     };
   }
 
+  if (pathname === "/maps") {
+    const title = "World Atlas Maps – Explore Countries | RAGNAROK";
+    const description = "Browse countries and playable map regions for RAGNAROK Atlas Drop.";
+    const canonical = `${SITE_ORIGIN}/maps`;
+    return {
+      title,
+      description,
+      keywords: "RAGNAROK World Atlas, Atlas Drop maps, countries, geography game",
+      author: SITE_AUTHOR,
+      canonical,
+      robots: "index, follow",
+      googlebot: "index, follow",
+      ogType: "website",
+      ogLocale: "en_US",
+      ogImage: SITE_OG_IMAGE,
+      ogImageAlt: "RAGNAROK World Atlas Maps",
+      jsonLd: [
+        buildWebPageSchema(title, description, canonical),
+        buildBreadcrumbSchema([
+          { name: "Home", item: `${SITE_ORIGIN}/` },
+          { name: "Maps", item: canonical },
+        ]),
+      ],
+      isKnownRoute: true,
+    };
+  }
+
   if (pathname === "/privacy") {
     const title = "Privacy Policy – RAGNAROK";
     const description =

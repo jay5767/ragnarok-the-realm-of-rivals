@@ -184,6 +184,24 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
 
   if (room.status === "PLAYING" && clientMod) {
     const PlayScreen = clientMod.PlayScreen;
+    if (currentGame.id === "atlas-drop") {
+      return (
+        <ErrorBoundary
+          key={`${room.code}-${currentGame.id}-play`}
+          fallbackTitle={`${currentGame.name} encountered a display error`}
+        >
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 bg-[#0b0c10] flex items-center justify-center text-white text-sm">
+                <HelixLoader />
+              </div>
+            }
+          >
+            <PlayScreen room={room} sendAction={sendGameAction} />
+          </Suspense>
+        </ErrorBoundary>
+      );
+    }
     return (
       <div className="space-y-2">
         <div className="ctp-container pt-2 flex flex-wrap items-center justify-between gap-2">
@@ -217,6 +235,113 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
   }
 
   if (room.status === "RESULTS" && room.lastResult) {
+    if (room.lastResult.gameId === "atlas-drop") {
+      const isWinner = room.lastResult.rankings.some(
+        (r) => r.playerId === room.selfId && r.isWinner
+      );
+      const details = (room.lastResult.details ?? {}) as {
+        mode?: string;
+        perRoundScores?: Record<string, number[]>;
+        teamScores?: { A: number; B: number };
+      };
+      const myRounds = details.perRoundScores?.[room.selfId] ?? [];
+      return (
+        <div className="ctp-container py-8 space-y-6">
+          <Confetti active={isWinner} />
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+            <div>
+              <p className="text-xs font-mono-tabular uppercase tracking-wider text-emerald-400 font-bold">
+                Room {room.code} · Final Results
+              </p>
+              <h1 className="text-2xl font-semibold tracking-tight">{currentGame.name}</h1>
+            </div>
+            <button type="button" onClick={handleLeave} className="ctp-btn-secondary">
+              <LogOut className="w-4 h-4" />
+              <span>Leave</span>
+            </button>
+          </div>
+
+          <ResultsPodium result={room.lastResult} selfId={room.selfId} players={room.players} />
+
+          {myRounds.length > 0 && (
+            <div className="ctp-card space-y-2">
+              <h2 className="text-sm font-bold text-emerald-400">Your Per-Round Scores</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {myRounds.map((pts, i) => (
+                  <div
+                    key={i}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 text-center"
+                  >
+                    <div className="text-[10px] uppercase text-[var(--muted)] font-semibold">
+                      Round {i + 1}
+                    </div>
+                    <div className="text-sm font-mono-tabular font-black text-emerald-400">
+                      {pts.toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {details.mode === "team_2v2" && details.teamScores && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="ctp-card text-center">
+                <div className="text-xs font-bold text-emerald-400">Team Alpha</div>
+                <div className="text-xl font-black font-mono-tabular">{details.teamScores.A.toLocaleString()}</div>
+              </div>
+              <div className="ctp-card text-center">
+                <div className="text-xs font-bold text-sky-400">Team Bravo</div>
+                <div className="text-xl font-black font-mono-tabular">{details.teamScores.B.toLocaleString()}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 space-y-4">
+              {isHost ? (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await playAgain();
+                      if (!res.ok) showToast(res.error, "error");
+                    }}
+                    className="ctp-btn-primary !bg-emerald-600 hover:!bg-emerald-500 !text-white !border-0 px-6"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Play Again</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await backToLobby();
+                      if (!res.ok) showToast(res.error, "error");
+                    }}
+                    className="ctp-btn-secondary px-5"
+                  >
+                    Back to Lobby
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 flex items-center gap-3 text-sm text-[var(--muted)]">
+                  <HelixLoader className="shrink-0 scale-75" />
+                  <span>Waiting for the host to start another match or return to the lobby.</span>
+                </div>
+              )}
+            </div>
+            <div className="lg:col-span-5">
+              <Scoreboard
+                entries={room.sessionScores}
+                selfId={room.selfId}
+                title="Session Scoreboard"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const ResultsScreen = clientMod?.ResultsScreen;
     const isWinner = room.lastResult.rankings.some(
       (r) => r.playerId === room.selfId && r.isWinner

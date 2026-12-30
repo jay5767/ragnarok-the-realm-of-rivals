@@ -99,4 +99,41 @@ describe("Atlas Drop server module", () => {
     expect(switched.state.settings.moveMode).toBe("no_move");
     expect(switched.state.settings.timePerRound).toBe(90);
   });
+
+  it("defaults to 5 rounds / 42s timer, deducts 500 for hint, auto-submits draft pins on timeout, and scores 2v2 closest player", () => {
+    const players = makePlayers(4);
+    let state = atlasDropServerModule.initGame(
+      players,
+      { ...atlasDropServerModule.defaultSettings, mode: "team_2v2" },
+      1000
+    );
+    expect(state.totalRounds).toBe(5);
+    expect(state.roundDeadline).toBe(43_000);
+
+    const t = state.currentTarget;
+    state = atlasDropServerModule.handleEvent(state, "p1", "reveal_hint", {}, 2000).state;
+    const v1 = atlasDropServerModule.viewFor(state, "p1") as {
+      telemetry: { continent?: string | null };
+    };
+    expect(v1.telemetry.continent).toBe(t.continent);
+
+    state = atlasDropServerModule.handleEvent(
+      state,
+      "p1",
+      "draft_pin",
+      { lat: t.lat, lng: t.lng },
+      3000
+    ).state;
+
+    // Trigger 42s expiry timeout
+    const timedOut = atlasDropServerModule.onTick!(state, 43_000);
+    expect(timedOut.changed).toBe(true);
+    expect(timedOut.state.phase).toBe("ROUND_REVEAL");
+    expect(timedOut.state.revealDeadline).toBe(48_000); // 5s results window
+    expect(timedOut.state.scores.p1).toBe(4500); // 5000 - 500 hint
+    expect(timedOut.state.scores.p2).toBe(0); // no pin placed
+    expect(timedOut.state.lastReveal?.closestPlayerId).toBe("p1");
+    expect(timedOut.state.teamScores.A).toBe(4500);
+    expect(timedOut.state.teamScores.B).toBe(0);
+  });
 });

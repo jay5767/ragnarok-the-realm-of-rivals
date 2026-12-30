@@ -20,6 +20,7 @@ export const SOCKET_EVENTS = {
   CHAT_MESSAGE: "chat:message",
   REACTION_SEND: "reaction:send",
   REACTION_BURST: "reaction:burst",
+  REACTION_BROADCAST: "reaction:broadcast",
   GAME_ACTION: "game:action",
   GAME_VIEW: "game:view",
   CLOCK_PING: "clock:ping",
@@ -77,7 +78,10 @@ export interface ClientToServerEvents {
     payload: { text: string },
     cb?: (res: SimpleAck) => void
   ) => void;
-  [SOCKET_EVENTS.REACTION_SEND]: (payload: { emoji: string }) => void;
+  [SOCKET_EVENTS.REACTION_SEND]: (
+    payload: { emoji: string },
+    cb?: (res: SimpleAck) => void
+  ) => void;
   [SOCKET_EVENTS.GAME_ACTION]: (
     payload: { type: string; payload?: unknown },
     cb?: (res: SimpleAck) => void
@@ -93,6 +97,7 @@ export interface ServerToClientEvents {
   [SOCKET_EVENTS.GAME_VIEW]: (gameView: unknown) => void;
   [SOCKET_EVENTS.CHAT_MESSAGE]: (msg: import("./registry.js").ChatMessage) => void;
   [SOCKET_EVENTS.REACTION_BURST]: (burst: ReactionBurst) => void;
+  [SOCKET_EVENTS.REACTION_BROADCAST]: (burst: ReactionBurst) => void;
   [SOCKET_EVENTS.ROOM_KICKED]: (payload: { reason: string }) => void;
   [SOCKET_EVENTS.ROOM_ERROR]: (payload: { message: string }) => void;
 }

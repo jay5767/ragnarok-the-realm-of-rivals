@@ -48,7 +48,8 @@ import {
 import { createServersRouter } from "./servers/routes.js";
 import { createVoiceRouter, VoicePresenceRegistry } from "./voice/routes.js";
 import { createDmRouter } from "./dm/routes.js";
-import { createNotificationDispatcher, createNotificationsRouter } from "./notifications/routes.js";
+import { createNotificationsRouter, createNotificationDispatcher } from "./notifications/routes.js";
+import { createWorldAtlasRouter } from "./games/atlasdrop/routes.js";
 import { emitAdminUpdate } from "./admin/events.js";
 
 export function createAppServer() {
@@ -544,6 +545,12 @@ export function createAppServer() {
   }, 60_000);
   serverPruneTimer.unref?.();
   app.use(createLeaderboardRouter({ store: dataStore, getConfig: getAuthConfig }));
+  app.use(
+    createWorldAtlasRouter({
+      roomManager,
+      broadcastRoom: (r) => broadcastRoom(r),
+    })
+  );
   app.use(
     createAdminRouter({
       store: dataStore,
@@ -1478,15 +1485,29 @@ export function createAppServer() {
       if (typeof cb === "function") cb({ ok: true });
     });
 
-    socket.on(SOCKET_EVENTS.REACTION_SEND, (raw) => {
+    socket.on(SOCKET_EVENTS.REACTION_SEND, (raw, cb) => {
       const binding = roomManager.getBinding(socket.id);
-      if (!binding) return;
-      if (!rateLimiter.allowWindow(`react:${binding.playerId}`, 5, 2000)) return;
+      if (!binding) {
+        if (typeof cb === "function") cb({ ok: false, error: "Not in a room." });
+        return;
+      }
+      if (!rateLimiter.allowWindow(`react:${binding.playerId}`, 1, 1500)) {
+        const msg = "Please wait 1.5 seconds between reactions.";
+        if (typeof cb === "function") cb({ ok: false, error: msg });
+        else socket.emit(SOCKET_EVENTS.ROOM_ERROR, { message: msg });
+        return;
+      }
       const parsed = reactionSchema.safeParse(raw);
-      if (!parsed.success) return;
+      if (!parsed.success) {
+        if (typeof cb === "function") cb({ ok: false, error: "Invalid reaction." });
+        return;
+      }
       const room = roomManager.getRoom(binding.code);
       const player = room?.players.find((p) => p.id === binding.playerId);
-      if (!room || !player) return;
+      if (!room || !player) {
+        if (typeof cb === "function") cb({ ok: false, error: "Room not found." });
+        return;
+      }
 
       const burst: ReactionBurst = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -1500,8 +1521,10 @@ export function createAppServer() {
         const targetSocket = io.sockets.sockets.get(p.socketId);
         if (targetSocket) {
           targetSocket.emit(SOCKET_EVENTS.REACTION_BURST, burst);
+          targetSocket.emit(SOCKET_EVENTS.REACTION_BROADCAST, burst);
         }
       }
+      if (typeof cb === "function") cb({ ok: true });
     });
 
     socket.on(SOCKET_EVENTS.GAME_ACTION, (raw, cb) => {

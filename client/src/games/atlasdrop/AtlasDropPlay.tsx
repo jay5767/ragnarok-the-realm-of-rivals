@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Globe2,
   Heart,
+  LogOut,
+  Map as MapIcon,
   MapPin,
   Maximize2,
   Minimize2,
-  Music,
   Pencil,
   Pin,
   PinOff,
@@ -18,6 +20,8 @@ import {
   Sparkles,
   Timer,
   Trophy,
+  Users,
+  Volume2,
   VolumeX,
   X,
 } from "lucide-react";
@@ -25,9 +29,13 @@ import type { GamePlayProps } from "../../registry/GameRegistry";
 import type { GeoPinMarker } from "../geo/WorldGeoMap";
 import { AtlasTileMap } from "./AtlasTileMap";
 import { LiveStreetCamera } from "./LiveStreetCamera";
+import { WorldAtlasChatBox } from "./WorldAtlasChatBox";
 import { useSound } from "../../context/SoundContext";
 import { useSocket } from "../../context/SocketContext";
+import { useToast } from "../../components/Toast";
 import { Confetti } from "../../components/Confetti";
+import { DefaultCommentIcon } from "../../components/ReactionStageOverlay";
+import { getCommentTheme } from "../../utils/defaultComments";
 
 type AtlasRegion =
   | "world"
@@ -39,10 +47,13 @@ type AtlasRegion =
   | "oceania";
 
 type AtlasMoveMode = "moving" | "no_move" | "nmpz";
+type AtlasMode = "points" | "hp_duel" | "team_2v2";
 
 interface AtlasDropView {
-  mode: "points" | "hp_duel";
+  roundId: string;
+  mode: AtlasMode;
   region?: AtlasRegion;
+  countryFilter?: string | null;
   moveMode?: AtlasMoveMode;
   difficulty?: "easy" | "medium" | "hard" | "mixed";
   phase: "GUESSING" | "ROUND_REVEAL";
@@ -58,11 +69,14 @@ interface AtlasDropView {
   hintCircle?: { lat: number; lng: number; radiusKm: number } | null;
   scores: Record<string, number>;
   hp: Record<string, number>;
+  teams?: Record<string, "A" | "B">;
+  teamScores?: { A: number; B: number };
   cameraCoords: { lat: number; lng: number };
   telemetry: {
     biome: string;
     elevationM: number;
     hemisphere: string;
+    continent?: string | null;
     clue1: string;
     clue2: string;
     hint: string | null;
@@ -76,9 +90,14 @@ interface AtlasDropView {
       lat: number;
       lng: number;
     };
+    closestPlayerId?: string | null;
+    closestNickname?: string | null;
+    closestDistanceKm?: number | null;
+    teamRoundPoints?: { A: number; B: number };
     guesses: Array<{
       playerId: string;
       nickname: string;
+      team?: "A" | "B";
       lat: number;
       lng: number;
       distanceKm: number;
@@ -115,36 +134,22 @@ const REGION_LABELS: Record<AtlasRegion, string> = {
   oceania: "Oceania",
 };
 
-function SplitRevealText({ text, className = "" }: { text: string; className?: string }) {
-  return (
-    <span className={`inline-flex flex-wrap overflow-hidden ${className}`}>
-      {Array.from(text).map((ch, idx) => (
-        <span
-          key={`${idx}-${ch}`}
-          className="kn-split-char"
-          style={{ animationDelay: `${Math.min(idx * 28, 600)}ms` }}
-        >
-          {ch === " " ? "\u00A0" : ch}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** Synthesizes a soft ambient lofi chord progression locally without external audio dependencies. */
+/** Synthesizes a soft ambient chill chord loop when audio is enabled. */
 function startAmbientPad(): () => void {
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return () => {};
   const ctx = new AudioCtx();
   const master = ctx.createGain();
-  master.gain.value = 0.045;
+  master.gain.value = 0.04;
   master.connect(ctx.destination);
 
   const chords = [
-    [220, 261.63, 329.63, 392.0], // Am7
-    [174.61, 220, 261.63, 349.23], // Fmaj7
-    [196, 246.94, 293.66, 392.0], // G6
-    [164.81, 196, 246.94, 329.63], // Em7
+    [220, 261.63, 329.63, 392.0],
+    [174.61, 220, 261.63, 349.23],
+    [196, 246.94, 293.66, 392.0],
+    [164.81, 196, 246.94, 329.63],
   ];
 
   const filter = ctx.createBiquadFilter();
@@ -201,29 +206,57 @@ function startAmbientPad(): () => void {
 export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const view = room.gameView as AtlasDropView | null;
   const navigate = useNavigate();
-  const { backToLobby, leaveRoom } = useSocket();
-  const { playSound } = useSound();
+  const { backToLobby, leaveRoom, reactions } = useSocket();
+  const { playSound, soundOn, toggleSound } = useSound();
+  const { showToast } = useToast();
 
   const [draftPin, setDraftPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [pinTooltipVisible, setPinTooltipVisible] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [submitting, setSubmitting] = useState(false);
-  const [shakeLock, setShakeLock] = useState(false);
+  const [lastPostResult, setLastPostResult] = useState<{
+    distance_km: number;
+    points: number;
+    total_score: number;
+    hint_penalty?: number;
+  } | null>(null);
 
-  // Minimap hover / pin / maximize state matching reference video
+  // Viewport sizing for exact 240x180 desktop / 160x120 mobile corner map
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1280,
+    h: typeof window !== "undefined" ? window.innerHeight : 800,
+  }));
+
+  // Corner minimap states
+  const [mapCollapsed, setMapCollapsed] = useState(false);
   const [mapHovered, setMapHovered] = useState(false);
   const [mapPinned, setMapPinned] = useState(false);
   const [mapMaximized, setMapMaximized] = useState(false);
+  const [mapRestoreNonce, setMapRestoreNonce] = useState(0);
 
-  // Camera reset + ambient audio + overlays
+  // Controls & modals
   const [resetNonce, setResetNonce] = useState(0);
-  const [telemetryOpen, setTelemetryOpen] = useState(false);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [mapsModalOpen, setMapsModalOpen] = useState(false);
   const [mapSearch, setMapSearch] = useState("");
   const [ambientOn, setAmbientOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  // Session mute & reactions visibility
+  const [mutedPlayerIds, setMutedPlayerIds] = useState<Set<string>>(() => new Set());
+  const [reactionsOff, setReactionsOff] = useState(false);
+
   const stageRef = useRef<HTMLDivElement | null>(null);
   const lastRoundRef = useRef<number>(0);
+  const autoSubmittedRoundRef = useRef<number>(0);
+
+  useEffect(() => {
+    const onResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -234,22 +267,10 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   }, []);
 
   useEffect(() => {
-    if (!ambientOn) return;
+    if (!ambientOn || !soundOn) return;
     const stop = startAmbientPad();
     return () => stop();
-  }, [ambientOn]);
-
-  const toggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement && stageRef.current) {
-        await stageRef.current.requestFullscreen();
-      } else if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      }
-    } catch {
-      // ignore
-    }
-  };
+  }, [ambientOn, soundOn]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 200);
@@ -260,8 +281,12 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
     if (!view) return;
     if (view.round !== lastRoundRef.current) {
       lastRoundRef.current = view.round;
+      autoSubmittedRoundRef.current = 0;
       setDraftPin(null);
+      setPinTooltipVisible(false);
+      setLastPostResult(null);
       setMapMaximized(false);
+      setMapHovered(false);
     }
   }, [view]);
 
@@ -280,544 +305,785 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
     }));
   }, [view, room.selfId]);
 
+  const isLocked = Boolean(view?.myGuess);
+  const myHp = view ? (view.hp[room.selfId] ?? 5000) : 5000;
+  const isEliminated = Boolean(view && view.mode === "hp_duel" && room.players.length > 1 && myHp <= 0);
+  const deadline = view
+    ? view.phase === "GUESSING"
+      ? view.roundDeadline
+      : (view.revealDeadline ?? nowMs)
+    : nowMs;
+  const secsLeft = Math.max(0, Math.ceil((deadline - nowMs) / 1000));
+
+  const submitGuessCoords = async (coords: { lat: number; lng: number }) => {
+    if (!view || isLocked || isEliminated || submitting) return;
+    setSubmitting(true);
+    setPinTooltipVisible(false);
+    try {
+      const res = await fetch("/guess", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lat: coords.lat,
+          lng: coords.lng,
+          round_id: view.roundId,
+          player_id: room.selfId,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          distance_km: number;
+          points: number;
+          total_score: number;
+          hint_penalty?: number;
+        };
+        setLastPostResult(data);
+        playSound("success");
+      } else {
+        await sendAction("lock_pin", coords);
+      }
+    } catch {
+      await sendAction("lock_pin", coords);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Auto-submit current pin when 42s timer reaches 0
+  useEffect(() => {
+    if (!view || view.phase !== "GUESSING") return;
+    if (secsLeft <= 0 && !isLocked && !isEliminated && !submitting) {
+      if (autoSubmittedRoundRef.current === view.round) return;
+      autoSubmittedRoundRef.current = view.round;
+      if (draftPin) {
+        void submitGuessCoords(draftPin);
+      }
+    }
+  }, [secsLeft, view, isLocked, isEliminated, submitting, draftPin]);
+
   if (!view) return null;
 
+  const isMobile = viewport.w < 600;
   const currentRegion: AtlasRegion = view.region ?? "world";
   const currentMoveMode: AtlasMoveMode = view.moveMode ?? "moving";
-  const isLocked = Boolean(view.myGuess);
-  const myHp = view.hp[room.selfId] ?? 5000;
-  const isEliminated = view.mode === "hp_duel" && room.players.length > 1 && myHp <= 0;
-  const deadline = view.phase === "GUESSING" ? view.roundDeadline : (view.revealDeadline ?? nowMs);
-  const secsLeft = Math.max(0, Math.ceil((deadline - nowMs) / 1000));
+  const myTotalScore = lastPostResult?.total_score ?? (view.scores[room.selfId] ?? 0);
   const myRevealEntry = view.lastReveal?.guesses.find((g) => g.playerId === room.selfId);
   const highPrecision = Boolean(
     view.phase === "ROUND_REVEAL" && myRevealEntry && myRevealEntry.finalScore >= 4200
   );
 
-  const minimapOpen = mapHovered || mapPinned || mapMaximized;
+  // Explicit pixel dimensions matching Spec 3 (240x180 desktop, 160x120 mobile <600px)
+  const mapExpanded = !isMobile && (mapHovered || mapPinned) && !mapMaximized;
+  const mapWidthPx = mapMaximized
+    ? Math.min(680, viewport.w - 24)
+    : mapExpanded
+      ? Math.min(460, viewport.w - 24)
+      : isMobile
+        ? 160
+        : 240;
+  const mapHeightPx = mapMaximized
+    ? Math.min(400, Math.max(200, viewport.h - 210))
+    : mapExpanded
+      ? 290
+      : isMobile
+        ? 120
+        : 180;
+
   const filteredRegions = REGION_CATALOG.filter((r) =>
     `${r.name} ${r.subtitle}`.toLowerCase().includes(mapSearch.trim().toLowerCase())
   );
 
-  const handleLock = async () => {
-    if (isLocked || isEliminated || submitting) return;
-    if (!draftPin) {
-      playSound("error");
-      setShakeLock(true);
-      window.setTimeout(() => setShakeLock(false), 480);
-      return;
+  // Active non-muted reactions shown above sender's name for 2 seconds
+  const activeSenderReactions = new Map<string, { nickname: string; emoji: string; id: string }>();
+  if (!reactionsOff) {
+    for (const r of reactions) {
+      if (mutedPlayerIds.has(r.playerId)) continue;
+      activeSenderReactions.set(r.playerId, { id: r.id, nickname: r.nickname, emoji: r.emoji });
     }
-    setSubmitting(true);
-    playSound("success");
-    await sendAction("lock_pin", draftPin);
-    setSubmitting(false);
+  }
+
+  const toggleFullscreen = async () => {
+    playSound("tap");
+    try {
+      if (!document.fullscreenElement && stageRef.current) {
+        await stageRef.current.requestFullscreen();
+      } else if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore
+    }
   };
 
-  const handleBack = () => {
-    playSound("tap");
-    if (isHost) {
-      backToLobby();
+  const toggleAudioMute = () => {
+    toggleSound();
+    if (!soundOn) {
+      setAmbientOn(true);
     } else {
-      leaveRoom();
-      navigate("/");
+      setAmbientOn(false);
     }
+  };
+
+  const handleSelectPin = (coords: { lat: number; lng: number }) => {
+    playSound("tap");
+    setDraftPin(coords);
+    setPinTooltipVisible(true);
+    void sendAction("draft_pin", coords);
   };
 
   const handleHintClick = () => {
     if (!view.allowHint || view.usedHint || isLocked || isEliminated) return;
     playSound("tap");
-    setMapPinned(true);
     void sendAction("reveal_hint");
   };
 
-  const applyMapConfig = (patch: Partial<{ region: AtlasRegion; moveMode: AtlasMoveMode; timePerRound: number }>) => {
+  const applyMapConfig = (
+    patch: Partial<{ mode: AtlasMode; region: AtlasRegion; moveMode: AtlasMoveMode; timePerRound: number }>
+  ) => {
     if (!isHost && room.players.length > 1) return;
     playSound("tap");
     void sendAction("configure_round", patch);
   };
 
+  const handleToggleMutePlayer = (playerId: string) => {
+    setMutedPlayerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(playerId)) next.delete(playerId);
+      else next.add(playerId);
+      return next;
+    });
+  };
+
   return (
-    <div className="ctp-container py-3 space-y-4">
+    <div
+      ref={stageRef}
+      data-testid="atlas-fullscreen-stage"
+      className="fixed inset-0 z-30 w-screen h-[100dvh] overflow-hidden bg-[#0b0c10] select-none"
+    >
       <Confetti active={highPrecision} />
 
-      {/* Full-Bleed Immersive Camera & Floating HUD Stage */}
-      <div
-        ref={stageRef}
-        className={`relative w-full overflow-hidden border border-[#245734]/70 bg-[#0b0c10] shadow-2xl ${
-          isFullscreen
-            ? "h-screen rounded-none border-0"
-            : "h-[calc(100vh-140px)] min-h-[560px] max-h-[840px] rounded-2xl"
-        }`}
-      >
-        {/* Live Camera (when guessing) or Full Reveal Map (when ROUND_REVEAL) */}
-        {view.phase === "GUESSING" ? (
-          <LiveStreetCamera
-            lat={view.cameraCoords.lat}
-            lng={view.cameraCoords.lng}
-            round={view.round}
-            moveMode={currentMoveMode}
-            resetNonce={resetNonce}
+      {/* Full-Bleed Street View OR Full Zoomable Reveal Map */}
+      {view.phase === "GUESSING" ? (
+        <LiveStreetCamera
+          lat={view.cameraCoords.lat}
+          lng={view.cameraCoords.lng}
+          round={view.round}
+          moveMode={currentMoveMode}
+          resetNonce={resetNonce}
+        />
+      ) : (
+        <div className="w-full h-full bg-[#0b0c10] pb-[76px]">
+          <AtlasTileMap
+            interactive={false}
+            selectedPin={view.myGuess}
+            targetPin={
+              view.lastReveal
+                ? {
+                    lat: view.lastReveal.target.lat,
+                    lng: view.lastReveal.target.lng,
+                    label: `${view.lastReveal.target.name}, ${view.lastReveal.target.country}`,
+                  }
+                : null
+            }
+            revealPins={revealPins}
+            heightClass="h-full"
+            resizeKey={`${view.phase}-${view.round}`}
+            className="!rounded-none !border-0"
           />
-        ) : (
-          <div className="w-full h-full bg-[#0e0e10] p-3">
-            <AtlasTileMap
-              interactive={false}
-              selectedPin={view.myGuess}
-              targetPin={
-                view.lastReveal
-                  ? {
-                      lat: view.lastReveal.target.lat,
-                      lng: view.lastReveal.target.lng,
-                      label: `${view.lastReveal.target.name}, ${view.lastReveal.target.country}`,
-                    }
-                  : null
-              }
-              revealPins={revealPins}
-              heightClass="h-full"
-              resizeKey={view.phase}
-            />
-          </div>
-        )}
+        </div>
+      )}
 
-        {/* Top-Left Title, Red Back Pill, and Purple Return-to-Start */}
-        <div className="absolute top-3 left-3 z-20 flex items-center gap-2 pointer-events-none">
-          <div className="pointer-events-auto rounded-full bg-black/55 backdrop-blur-md border border-white/15 px-3 py-1 flex items-center gap-1.5 shadow-lg">
-            <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
-            <span className="kn-chromatic text-xs font-extrabold tracking-wide text-white" data-text="ATLAS DROP">
-              ATLAS DROP
-            </span>
-          </div>
+      {/* Top-Left: Leave Button (with confirmation) + Return to Start */}
+      <div
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="absolute top-3 left-3 z-30 flex items-center gap-2"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            playSound("tap");
+            setLeaveConfirmOpen(true);
+          }}
+          data-testid="atlas-leave-btn"
+          className="rounded-full bg-[#e03e3e] hover:bg-[#c83232] text-white px-3.5 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-lg border border-red-300/30 transition-colors cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Leave</span>
+        </button>
 
+        {view.phase === "GUESSING" && (
           <button
             type="button"
-            onClick={handleBack}
-            className="pointer-events-auto kn-btn-squish rounded-full bg-[#e03e3e] hover:bg-[#c83232] text-white px-3.5 py-1.5 text-xs font-extrabold inline-flex items-center gap-1 shadow-lg border border-red-300/30 transition-colors"
+            onClick={() => {
+              playSound("tap");
+              setResetNonce((n) => n + 1);
+            }}
+            title="Return to starting point"
+            aria-label="Return to starting point"
+            className="rounded-full bg-[#144119]/92 hover:bg-[#1c5924] text-white p-2 shadow-lg border border-[#4ade80]/40 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back</span>
+            <RotateCcw className="w-3.5 h-3.5 text-[#4ade80]" />
           </button>
+        )}
 
-          {view.phase === "GUESSING" && (
-            <button
-              type="button"
-              onClick={() => {
-                playSound("tap");
-                setResetNonce((n) => n + 1);
-              }}
-              title="Return to start point"
-              aria-label="Return to start point"
-              className="pointer-events-auto kn-btn-squish rounded-full bg-[#5e47d2] hover:bg-[#4c38b8] text-white p-2 shadow-lg border border-purple-300/30 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          )}
+        {view.telemetry.continent && (
+          <div className="rounded-full bg-[#144119]/95 border border-[#4ade80]/60 px-3 py-1 text-xs font-bold text-white shadow-lg">
+            Continent: <span className="text-[#4ade80]">{view.telemetry.continent}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Reactions Floating Above Sender's Name (2 seconds) */}
+      {activeSenderReactions.size > 0 && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute top-14 left-3 z-30 flex flex-wrap gap-2 max-w-[320px]"
+        >
+          {Array.from(activeSenderReactions.entries()).map(([pid, item]) => {
+            const theme = getCommentTheme(item.emoji);
+            return (
+              <div key={`${pid}-${item.id}`} className="flex flex-col items-start gap-0.5">
+                <div
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border shadow-lg text-xs font-extrabold ${theme.pillClasses}`}
+                >
+                  <DefaultCommentIcon label={item.emoji} className="w-3 h-3" />
+                  <span>{item.emoji}</span>
+                </div>
+                <span className="rounded-md bg-black/75 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
+                  {item.nickname}
+                </span>
+              </div>
+            );
+          })}
         </div>
+      )}
 
-        {/* Top-Right Region Pill + Forest Green Score/Round HUD */}
-        <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+      {/* Top-Right: Round X / 5, Score, Timer, and World/Maps Pill */}
+      <div
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="absolute top-3 right-3 z-30 flex flex-col items-end gap-1.5"
+      >
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               playSound("tap");
               setMapsModalOpen(true);
             }}
-            className="kn-btn-squish rounded-full bg-[#144119]/92 hover:bg-[#1a5621] border-2 border-[#245734] text-white px-3.5 py-1 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg transition-colors"
+            className="rounded-full bg-[#144119]/95 hover:bg-[#1b5723] border border-[#245734] text-white px-3 py-1 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg cursor-pointer"
           >
-            <span>{REGION_LABELS[currentRegion]}</span>
+            <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
+            <span>{view.countryFilter || REGION_LABELS[currentRegion]}</span>
             <Pencil className="w-3 h-3 text-[#4ade80]" />
           </button>
 
-          <div className="rounded-2xl bg-[#144119]/92 border-2 border-[#245734] px-4 py-2 text-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] min-w-[155px]">
-            <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-white/90">
-              <span>
-                Round #{view.round} / {view.totalRounds}
-              </span>
-              <span
-                className={`inline-flex items-center gap-0.5 font-mono-tabular px-1.5 py-0.5 rounded-full text-[10px] ${
-                  secsLeft <= 10
-                    ? "bg-red-500/25 text-red-200 animate-pulse"
-                    : "bg-black/30 text-[#ffd700]"
-                }`}
-              >
-                <Timer className="w-2.5 h-2.5" />
-                {secsLeft}s
-              </span>
-            </div>
-            {view.mode === "hp_duel" ? (
-              <div className="mt-0.5 text-lg font-black font-mono-tabular text-rose-300 inline-flex items-center gap-1">
-                <Heart className="w-4 h-4 fill-rose-400/30" />
-                <span>{myHp} HP</span>
-              </div>
-            ) : (
-              <div className="mt-0.5 text-lg font-black font-mono-tabular text-white inline-flex items-center gap-1">
-                <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
-                <span>{view.scores[room.selfId] ?? 0} Points</span>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/maps")}
+            className="rounded-full bg-black/75 hover:bg-black/90 border border-white/20 text-white px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1 shadow-lg cursor-pointer"
+          >
+            <MapIcon className="w-3 h-3 text-[#4ade80]" />
+            <span>Maps</span>
+          </button>
         </div>
 
-        {/* Right-Edge Utility Stack: Fullscreen, Chill Music, Field Clues */}
-        {view.phase === "GUESSING" && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-end gap-2">
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              className="kn-btn-glass rounded-full p-2.5 text-white bg-black/65 border border-white/20 hover:border-[#4ade80]/60 shadow-lg"
-            >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playSound("tap");
-                setAmbientOn((a) => !a);
-              }}
-              title={ambientOn ? "Mute Ambient Music" : "Play Chill Ambient Music"}
-              aria-label={ambientOn ? "Mute Ambient Music" : "Play Chill Ambient Music"}
-              className={`kn-btn-glass rounded-full p-2.5 border shadow-lg ${
-                ambientOn
-                  ? "bg-[#144119]/90 border-[#4ade80] text-[#4ade80]"
-                  : "bg-black/65 border-white/20 text-white"
+        <div
+          data-testid="atlas-round-badge"
+          className="rounded-2xl bg-[#144119]/95 border-2 border-[#245734] px-3.5 py-2 text-right shadow-xl min-w-[168px]"
+        >
+          <div className="flex items-center justify-between gap-3 text-[11px] font-bold text-white/90">
+            <span>
+              Round {view.round} / {view.totalRounds}
+            </span>
+            <span
+              data-testid="atlas-timer"
+              className={`inline-flex items-center gap-1 font-mono-tabular px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                secsLeft <= 10
+                  ? "bg-red-500/30 text-red-200 animate-pulse"
+                  : "bg-black/35 text-[#4ade80]"
               }`}
             >
-              {ambientOn ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                playSound("tap");
-                setTelemetryOpen((o) => !o);
-              }}
-              title="Toggle Field Clues"
-              aria-label="Toggle Field Clues"
-              className={`kn-btn-glass rounded-full p-2.5 border shadow-lg ${
-                telemetryOpen
-                  ? "bg-[#144119]/90 border-amber-400 text-amber-300"
-                  : "bg-black/65 border-white/20 text-white"
-              }`}
-            >
-              <Compass className="w-4 h-4" />
-            </button>
+              <Timer className="w-3 h-3" />
+              {secsLeft}s
+            </span>
           </div>
-        )}
 
-        {/* Collapsible Field Clues Drawer (left-of-buttons when toggled) */}
-        {view.phase === "GUESSING" && telemetryOpen && (
-          <div className="kn-stagger-in kn-aurora absolute top-28 right-14 z-20 w-[270px] rounded-2xl border border-white/20 bg-[#0b1810]/92 backdrop-blur-xl p-3.5 space-y-2 text-xs text-white shadow-2xl">
-            <div className="flex items-center justify-between text-[10px] font-mono-tabular text-[#4ade80] uppercase tracking-wider relative z-10">
-              <span>{view.telemetry.biome}</span>
-              <span>{view.telemetry.elevationM}m</span>
+          {view.mode === "hp_duel" ? (
+            <div className="mt-0.5 text-base font-black font-mono-tabular text-rose-300 inline-flex items-center gap-1">
+              <Heart className="w-3.5 h-3.5 fill-rose-400/30" />
+              <span>{myHp} HP</span>
             </div>
-            <p className="text-[11px] leading-relaxed text-white/90 relative z-10">{view.telemetry.clue1}</p>
-            <p className="text-[11px] leading-relaxed text-white/75 relative z-10">{view.telemetry.clue2}</p>
-            {view.telemetry.hint && (
-              <div className="rounded-xl border border-blue-400/40 bg-blue-500/15 p-2 text-[11px] text-blue-200 relative z-10">
-                <strong>Region Hint:</strong> {view.telemetry.hint}
+          ) : (
+            <div
+              data-testid="atlas-total-score"
+              className="mt-0.5 text-base font-black font-mono-tabular text-white inline-flex items-center gap-1.5"
+            >
+              <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
+              <span>{myTotalScore.toLocaleString()}</span>
+              <span className="text-[10px] font-semibold text-white/60">/ 25,000</span>
+            </div>
+          )}
+
+          {view.mode === "team_2v2" && view.teamScores && (
+            <div className="mt-1 pt-1 border-t border-white/15 flex items-center justify-between gap-2 text-[10px] font-bold">
+              <span className="text-emerald-300">Alpha: {view.teamScores.A}</span>
+              <span className="text-sky-300">Bravo: {view.teamScores.B}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Right Side Street View Controls: Expand, Mute, Compass (always visible above Street View) */}
+      <div
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="absolute right-3 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2"
+      >
+        <button
+          type="button"
+          onClick={() => void toggleFullscreen()}
+          title={isFullscreen ? "Exit Fullscreen" : "Expand Fullscreen"}
+          aria-label={isFullscreen ? "Exit Fullscreen" : "Expand Fullscreen"}
+          data-testid="atlas-expand-btn"
+          className="rounded-full w-10 h-10 bg-black/75 hover:bg-[#144119] border border-white/25 hover:border-[#4ade80] text-white flex items-center justify-center shadow-xl cursor-pointer transition-colors"
+        >
+          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleAudioMute}
+          title={soundOn ? "Mute Audio" : "Unmute Audio"}
+          aria-label={soundOn ? "Mute Audio" : "Unmute Audio"}
+          data-testid="atlas-mute-btn"
+          className={`rounded-full w-10 h-10 border flex items-center justify-center shadow-xl cursor-pointer transition-colors ${
+            !soundOn
+              ? "bg-rose-950/90 border-rose-400/60 text-rose-200"
+              : "bg-black/75 hover:bg-[#144119] border-white/25 hover:border-[#4ade80] text-white"
+          }`}
+        >
+          {!soundOn ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            playSound("tap");
+            setResetNonce((n) => n + 1);
+            showToast("Compass reset to North", "info");
+          }}
+          title="Reset compass to North"
+          aria-label="Compass"
+          data-testid="atlas-compass-btn"
+          className="rounded-full w-10 h-10 bg-black/75 hover:bg-[#144119] border border-white/25 hover:border-[#4ade80] text-[#4ade80] flex items-center justify-center shadow-xl cursor-pointer transition-colors"
+        >
+          <Compass className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Results Panel (5s overlay card cleanly positioned top-center so Guess/Hint & reveal map stay uncovered) */}
+      {view.phase === "ROUND_REVEAL" && view.lastReveal && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          data-testid="atlas-results-panel"
+          className="absolute top-14 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-24px)] max-w-lg rounded-2xl border-2 border-[#245734] bg-[#0b1b10]/94 backdrop-blur-xl p-3.5 text-white shadow-2xl space-y-2.5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#4ade80] font-bold">
+                Round {view.lastReveal.round} Result · Next round in {secsLeft}s
               </div>
+              <h3 className="text-sm sm:text-base font-black truncate">
+                {view.lastReveal.target.name} · {view.lastReveal.target.country}
+              </h3>
+            </div>
+
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => void sendAction("next_round")}
+                className="shrink-0 rounded-xl bg-[#1d5e2a] hover:bg-[#247a35] border border-[#4ade80]/50 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+              >
+                {view.round >= view.totalRounds ? "Finish" : "Next"}
+              </button>
             )}
           </div>
-        )}
 
-        {/* Bottom-Right Hover-to-Expand Minimap + Pin + Maximize + Guess / Hint Row */}
-        {view.phase === "GUESSING" && (
-          <div
-            onMouseEnter={() => setMapHovered(true)}
-            onMouseLeave={() => setMapHovered(false)}
-            className={`absolute bottom-3 right-3 z-20 flex flex-col transition-all duration-300 ease-out ${
-              mapMaximized
-                ? "w-[calc(100%-24px)] sm:w-[740px] opacity-100"
-                : minimapOpen
-                  ? "w-[calc(100%-24px)] sm:w-[540px] opacity-100"
-                  : "w-[250px] sm:w-[275px] opacity-85 hover:opacity-100"
-            }`}
-          >
-            {/* Top-left floating Expand + Pin controls above map */}
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setMapMaximized((m) => !m)}
-                  title={mapMaximized ? "Restore map size" : "Maximize map"}
-                  aria-label={mapMaximized ? "Restore map size" : "Maximize map"}
-                  className="rounded-lg bg-[#0d6e63]/95 hover:bg-[#118779] border border-white/25 text-white p-1.5 shadow-md transition-colors"
-                >
-                  {mapMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMapPinned((p) => !p)}
-                  title={mapPinned ? "Unpin map (auto-shrink on mouse leave)" : "Pin map open"}
-                  aria-label={mapPinned ? "Unpin map" : "Pin map open"}
-                  className={`rounded-lg border text-white p-1.5 shadow-md transition-colors ${
-                    mapPinned
-                      ? "bg-[#228b3b] border-[#4ade80]"
-                      : "bg-[#0d6e63]/95 hover:bg-[#118779] border-white/25"
+          {myRevealEntry && (
+            <div className="rounded-xl bg-black/40 border border-[#4ade80]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="text-white/75">Distance: </span>
+                <strong className="font-mono-tabular text-white">
+                  {myRevealEntry.distanceKm.toLocaleString()} km
+                </strong>
+              </div>
+              <div className="flex items-center gap-2">
+                {myRevealEntry.hintPenalty > 0 && (
+                  <span className="text-[11px] font-bold text-amber-300">-500 pts (hint used)</span>
+                )}
+                <span className="font-mono-tabular font-black text-[#4ade80]">
+                  +{myRevealEntry.finalScore.toLocaleString()} pts
+                </span>
+              </div>
+            </div>
+          )}
+
+          {view.lastReveal.closestNickname && (
+            <div className="text-[11px] text-emerald-300 font-bold flex items-center gap-1.5">
+              <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
+              <span>
+                Closest: {view.lastReveal.closestNickname} (
+                {view.lastReveal.closestDistanceKm?.toLocaleString()} km)
+              </span>
+            </div>
+          )}
+
+          {view.lastReveal.guesses.length > 1 && (
+            <div className="grid grid-cols-2 gap-1.5 max-h-24 overflow-y-auto">
+              {view.lastReveal.guesses.map((g, idx) => (
+                <div
+                  key={g.playerId}
+                  className={`rounded-lg px-2 py-1 text-[11px] flex items-center justify-between gap-1 border ${
+                    g.playerId === room.selfId
+                      ? "border-[#4ade80]/60 bg-[#144119]/60"
+                      : "border-white/10 bg-white/5"
                   }`}
                 >
-                  {mapPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
-                </button>
+                  <span className="truncate font-semibold">
+                    #{idx + 1} {g.nickname}
+                  </span>
+                  <span className="font-mono-tabular text-[#4ade80] font-bold shrink-0">
+                    +{g.finalScore}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Corner Guess Map (bottom-6 right-3 keeps Google Street View attribution clear!) */}
+      <div
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseEnter={() => setMapHovered(true)}
+        onMouseLeave={() => setMapHovered(false)}
+        className="absolute bottom-6 right-3 z-20 flex flex-col items-end"
+      >
+        {view.phase === "GUESSING" && mapCollapsed ? (
+          <button
+            type="button"
+            onClick={() => {
+              setMapCollapsed(false);
+              setMapRestoreNonce((n) => n + 1);
+            }}
+            data-testid="atlas-map-tab"
+            className="rounded-xl bg-[#144119]/95 hover:bg-[#1c5924] border-2 border-[#245734] text-white px-3.5 py-2 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xl cursor-pointer mb-2"
+          >
+            <MapPin className="w-3.5 h-3.5 text-[#4ade80]" />
+            <span>Map</span>
+            <ChevronUp className="w-3.5 h-3.5" />
+          </button>
+        ) : (
+          view.phase === "GUESSING" && (
+            <div className="flex flex-col items-end mb-2">
+              {/* Top-left above map: Collapse Chevron, Expand, Pin */}
+              <div className="w-full flex items-center justify-between gap-1.5 mb-1">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMapCollapsed(true)}
+                    title="Collapse map"
+                    aria-label="Collapse map"
+                    data-testid="atlas-map-collapse-btn"
+                    className="rounded-lg bg-[#0d6e63]/95 hover:bg-[#118779] border border-white/25 text-white p-1.5 shadow cursor-pointer"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapMaximized((m) => !m);
+                      setMapRestoreNonce((n) => n + 1);
+                    }}
+                    title={mapMaximized ? "Restore map size" : "Expand map"}
+                    aria-label={mapMaximized ? "Restore map size" : "Expand map"}
+                    className="rounded-lg bg-[#0d6e63]/95 hover:bg-[#118779] border border-white/25 text-white p-1.5 shadow cursor-pointer"
+                  >
+                    {mapMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapPinned((p) => !p);
+                      setMapRestoreNonce((n) => n + 1);
+                    }}
+                    title={mapPinned ? "Unpin map" : "Pin map open"}
+                    aria-label={mapPinned ? "Unpin map" : "Pin map open"}
+                    className={`rounded-lg border text-white p-1.5 shadow cursor-pointer ${
+                      mapPinned
+                        ? "bg-[#1d5e2a] border-[#4ade80]"
+                        : "bg-[#0d6e63]/95 hover:bg-[#118779] border-white/25"
+                    }`}
+                  >
+                    {mapPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
+                {draftPin && !isLocked && (
+                  <span className="rounded-full bg-black/80 border border-white/20 px-2 py-0.5 text-[10px] font-mono-tabular text-[#4ade80]">
+                    {draftPin.lat.toFixed(1)}°, {draftPin.lng.toFixed(1)}°
+                  </span>
+                )}
               </div>
 
-              {draftPin && !isLocked && (
-                <span className="rounded-full bg-black/75 border border-white/20 px-2.5 py-0.5 text-[10px] font-mono-tabular text-amber-300 shadow">
-                  <MapPin className="w-2.5 h-2.5 inline mr-1" />
-                  {draftPin.lat.toFixed(1)}°, {draftPin.lng.toFixed(1)}°
-                </span>
-              )}
-            </div>
-
-            <div className="rounded-xl overflow-hidden border-2 border-white/20 bg-[#121318]/90 shadow-2xl">
               <AtlasTileMap
                 interactive={!isLocked && !isEliminated}
                 selectedPin={view.myGuess ?? draftPin}
                 hintCircle={view.hintCircle ?? null}
-                onSelectPin={(coords) => {
-                  playSound("tap");
-                  setDraftPin(coords);
-                }}
-                heightClass={
-                  mapMaximized
-                    ? "h-[310px] sm:h-[410px]"
-                    : minimapOpen
-                      ? "h-[235px] sm:h-[310px]"
-                      : "h-[145px] sm:h-[165px]"
-                }
-                resizeKey={`${minimapOpen}-${mapMaximized}-${view.round}`}
-                className="!rounded-none !border-0"
+                onSelectPin={handleSelectPin}
+                widthPx={mapWidthPx}
+                heightPx={mapHeightPx}
+                resizeKey={`${mapWidthPx}-${mapHeightPx}-${mapRestoreNonce}-${view.round}`}
+                showResetButton
               />
             </div>
+          )
+        )}
 
-            {/* Bottom Row: Guess + Hint Buttons */}
-            {!isLocked && !isEliminated ? (
-              <div className="flex items-center gap-2 mt-2">
-                <button
-                  type="button"
-                  onClick={() => void handleLock()}
-                  disabled={submitting}
-                  className={`flex-1 rounded-xl min-h-[40px] py-2 px-4 text-sm font-extrabold tracking-wide transition-all border ${
-                    draftPin
-                      ? "kn-btn-push kn-btn-squish bg-gradient-to-r from-[#228b3b] to-[#166534] text-white border-[#4ade80]/60 shadow-[0_8px_20px_rgba(34,139,59,0.45)]"
-                      : "bg-[#242731]/85 text-white/55 border-white/15 hover:bg-[#2b2f3c]"
-                  } ${shakeLock ? "kn-shake" : ""}`}
-                >
-                  {submitting ? "Guessing..." : "Guess"}
-                </button>
+        {/* Guess + Hint Action Row (always uncovered even during Results!) */}
+        <div
+          style={{ width: `${Math.max(mapWidthPx, isMobile ? 160 : 240)}px` }}
+          className="relative flex items-center gap-1.5"
+        >
+          {pinTooltipVisible && draftPin && !isLocked && view.phase === "GUESSING" && (
+            <div
+              role="tooltip"
+              className="absolute bottom-full left-0 mb-1.5 rounded-lg bg-[#0b1b10]/95 border border-[#4ade80]/70 px-2.5 py-1 text-[10px] font-bold text-[#4ade80] shadow-lg whitespace-nowrap pointer-events-none"
+            >
+              Pin placed, press Guess to lock it in.
+            </div>
+          )}
 
-                {view.allowHint && (
+          <button
+            type="button"
+            disabled={!draftPin || submitting || isLocked || isEliminated || view.phase !== "GUESSING"}
+            onClick={() => draftPin && void submitGuessCoords(draftPin)}
+            data-testid="atlas-guess-btn"
+            className={`flex-1 rounded-xl min-h-[38px] py-1.5 px-3 text-xs sm:text-sm font-extrabold border transition-all ${
+              draftPin && !isLocked && view.phase === "GUESSING"
+                ? "bg-[#1d5e2a] hover:bg-[#247a35] text-white border-[#4ade80]/60 shadow-lg cursor-pointer"
+                : "bg-[#242731]/80 text-white/45 border-white/15 cursor-not-allowed"
+            }`}
+          >
+            {isLocked
+              ? "Locked"
+              : submitting
+                ? "Sending..."
+                : "Guess"}
+          </button>
+
+          {view.allowHint && (
+            <button
+              type="button"
+              disabled={view.usedHint || isLocked || isEliminated || view.phase !== "GUESSING"}
+              onClick={handleHintClick}
+              data-testid="atlas-hint-btn"
+              title={view.usedHint ? "Hint used (-500 pts)" : "Reveal continent (-500 pts)"}
+              className={`rounded-xl min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-extrabold border inline-flex items-center gap-1 transition-all ${
+                view.usedHint
+                  ? "bg-black/60 border-white/15 text-white/45 cursor-not-allowed"
+                  : "bg-[#1d5e2a] hover:bg-[#247a35] text-white border-[#4ade80]/50 shadow-lg cursor-pointer"
+              }`}
+            >
+              {view.usedHint ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />
+              )}
+              <span>Hint</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom-Left Live Table Chat Box (inside full-screen game, never covers Guess/Hint/Map) */}
+      <WorldAtlasChatBox
+        room={room}
+        mutedIds={mutedPlayerIds}
+        onToggleMutePlayer={handleToggleMutePlayer}
+        reactionsOff={reactionsOff}
+        onToggleReactionsOff={() => setReactionsOff((o) => !o)}
+      />
+
+      {/* Leave Confirmation Dialog */}
+      {leaveConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl border-2 border-[#245734] bg-[#0a2111] text-white p-5 space-y-4 shadow-2xl">
+            <h3 className="text-base font-black">Leave World Atlas Round?</h3>
+            <p className="text-xs text-white/75">
+              {isHost
+                ? "Return the room back to the lobby?"
+                : "Leave the current room and return home?"}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setLeaveConfirmOpen(false)}
+                className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLeaveConfirmOpen(false);
+                  if (isHost) {
+                    void backToLobby();
+                  } else {
+                    void leaveRoom();
+                    navigate("/");
+                  }
+                }}
+                className="rounded-xl bg-[#e03e3e] hover:bg-[#c83232] text-white px-4 py-2 text-xs font-extrabold cursor-pointer"
+              >
+                Leave
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Maps & Game Modes Modal */}
+      {mapsModalOpen && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+        >
+          <div className="w-full max-w-3xl max-h-full overflow-y-auto rounded-2xl border-2 border-[#245734] bg-[#0a2111]/96 text-white shadow-2xl p-4 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2">
+                  <Globe2 className="w-5 h-5 text-[#4ade80]" />
+                  <span>Explore Maps & Game Modes</span>
+                </h2>
+                <p className="text-xs text-white/70">
+                  {isHost || room.players.length <= 1
+                    ? "Switch continent, movement rule, timer, or 2v2 team mode."
+                    : "Only the room host can change map & movement settings."}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMapsModalOpen(false)}
+                className="rounded-full bg-[#e03e3e] hover:bg-[#c83232] text-white px-4 py-1.5 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Close</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <div className="relative">
+                <Search className="w-4 h-4 text-white/50 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={mapSearch}
+                  onChange={(e) => setMapSearch(e.target.value)}
+                  placeholder="Search regions..."
+                  className="w-full rounded-xl bg-black/45 border border-white/15 pl-9 pr-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#4ade80]"
+                />
+              </div>
+
+              <div className="flex items-center gap-1 rounded-xl bg-black/40 border border-white/15 p-1">
+                {(
+                  [
+                    { id: "moving", label: "Moving" },
+                    { id: "no_move", label: "No Move" },
+                    { id: "nmpz", label: "NMPZ" },
+                  ] as const
+                ).map((m) => (
                   <button
+                    key={m.id}
                     type="button"
-                    onClick={handleHintClick}
-                    disabled={view.usedHint}
-                    title={view.usedHint ? "Hint active on map (-400 pts)" : "Show region hint circle on map (-400 pts)"}
-                    className={`rounded-xl min-h-[40px] px-4 py-2 text-sm font-extrabold border inline-flex items-center gap-1.5 transition-all ${
-                      view.usedHint
-                        ? "bg-blue-600/80 border-blue-300/60 text-white cursor-default"
-                        : "kn-btn-squish bg-[#1d5e2a] hover:bg-[#247a35] text-white border-[#4ade80]/40 shadow-lg"
+                    disabled={!isHost && room.players.length > 1}
+                    onClick={() => applyMapConfig({ moveMode: m.id })}
+                    className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold transition-colors ${
+                      currentMoveMode === m.id
+                        ? "bg-[#228b3b] text-white"
+                        : "text-white/70 hover:text-white hover:bg-white/10"
                     }`}
                   >
-                    {view.usedHint ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5 text-[#ffd700]" />}
-                    <span>Hint</span>
+                    {m.label}
                   </button>
-                )}
-              </div>
-            ) : (
-              <div className="mt-2 rounded-xl bg-[#144119]/90 border border-[#4ade80]/50 px-3 py-2 text-center text-xs font-bold text-[#4ade80]">
-                {isEliminated ? "Eliminated · Spectating round" : "Guess locked · Waiting for players..."}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Maps & Modes Selection Modal (World ✎) */}
-        {mapsModalOpen && (
-          <div className="absolute inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-            <div className="kn-stagger-in w-full max-w-3xl max-h-full overflow-y-auto rounded-2xl border-2 border-[#245734] bg-[#0a2111]/96 text-white shadow-2xl p-4 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2">
-                    <Globe2 className="w-5 h-5 text-[#4ade80]" />
-                    <span>Explore Maps & Game Modes</span>
-                  </h2>
-                  <p className="text-xs text-white/70">
-                    {isHost || room.players.length <= 1
-                      ? "Selecting a region or mode starts Round 1 with fresh coordinates."
-                      : "Only the room host can change map & movement settings."}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setMapsModalOpen(false)}
-                  className="kn-btn-squish rounded-full bg-[#e03e3e] hover:bg-[#c83232] text-white px-4 py-1.5 text-xs font-extrabold inline-flex items-center gap-1"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Close</span>
-                </button>
+                ))}
               </div>
 
-              {/* Search & Controls Row */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                <div className="relative">
-                  <Search className="w-4 h-4 text-white/50 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={mapSearch}
-                    onChange={(e) => setMapSearch(e.target.value)}
-                    placeholder="Search regions..."
-                    className="w-full rounded-xl bg-black/45 border border-white/15 pl-9 pr-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#4ade80]"
-                  />
-                </div>
-
-                {/* Movement Mode */}
-                <div className="flex items-center gap-1 rounded-xl bg-black/40 border border-white/15 p-1">
-                  {(
-                    [
-                      { id: "moving", label: "Moving" },
-                      { id: "no_move", label: "No Move" },
-                      { id: "nmpz", label: "NMPZ" },
-                    ] as const
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={!isHost && room.players.length > 1}
-                      onClick={() => applyMapConfig({ moveMode: m.id })}
-                      className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold transition-colors ${
-                        currentMoveMode === m.id
-                          ? "bg-[#228b3b] text-white"
-                          : "text-white/70 hover:text-white hover:bg-white/10"
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Timer Presets */}
-                <div className="flex items-center gap-1 rounded-xl bg-black/40 border border-white/15 p-1">
-                  {[35, 60, 90, 120].map((secs) => (
-                    <button
-                      key={secs}
-                      type="button"
-                      disabled={!isHost && room.players.length > 1}
-                      onClick={() => applyMapConfig({ timePerRound: secs })}
-                      className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold font-mono-tabular transition-colors ${
-                        view.timePerRound === secs
-                          ? "bg-[#5e47d2] text-white"
-                          : "text-white/70 hover:text-white hover:bg-white/10"
-                      }`}
-                    >
-                      {secs}s
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Region Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                {filteredRegions.map((reg) => {
-                  const active = currentRegion === reg.id;
-                  return (
-                    <button
-                      key={reg.id}
-                      type="button"
-                      disabled={!isHost && room.players.length > 1}
-                      onClick={() => {
-                        applyMapConfig({ region: reg.id });
-                        setMapsModalOpen(false);
-                      }}
-                      className={`kn-btn-shine text-left rounded-xl p-3.5 border-2 bg-gradient-to-br ${reg.accent} transition-all ${
-                        active
-                          ? "border-[#4ade80] shadow-[0_0_20px_rgba(74,222,128,0.3)]"
-                          : "border-white/15 hover:border-white/40"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-black text-white">{reg.name}</span>
-                        {active && (
-                          <span className="rounded-full bg-[#4ade80] text-[#052e16] px-2 py-0.5 text-[10px] font-extrabold">
-                            Active
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-[11px] text-white/75">{reg.subtitle}</p>
-                    </button>
-                  );
-                })}
+              <div className="flex items-center gap-1 rounded-xl bg-black/40 border border-white/15 p-1">
+                {(
+                  [
+                    { id: "points", label: "Classic" },
+                    { id: "team_2v2", label: "2v2 Teams" },
+                    { id: "hp_duel", label: "HP Duel" },
+                  ] as const
+                ).map((gm) => (
+                  <button
+                    key={gm.id}
+                    type="button"
+                    disabled={!isHost && room.players.length > 1}
+                    onClick={() => applyMapConfig({ mode: gm.id })}
+                    className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold transition-colors inline-flex items-center justify-center gap-1 ${
+                      view.mode === gm.id
+                        ? "bg-[#228b3b] text-white"
+                        : "text-white/70 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    {gm.id === "team_2v2" && <Users className="w-3 h-3" />}
+                    <span>{gm.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-        )}
 
-        {/* Bottom Floating Round Reveal Overlay */}
-        {view.phase === "ROUND_REVEAL" && view.lastReveal && (
-          <div className="absolute bottom-3 left-3 right-3 z-20 rounded-2xl border border-white/20 bg-[#0b1b10]/94 backdrop-blur-xl p-4 text-white shadow-2xl space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#ffd700] font-bold">
-                  Target Location
-                </div>
-                <h3 className="text-base sm:text-lg font-extrabold">
-                  <SplitRevealText
-                    text={`${view.lastReveal.target.name} · ${view.lastReveal.target.country}`}
-                  />
-                </h3>
-              </div>
-
-              {isHost && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound("tap");
-                    void sendAction("next_round");
-                  }}
-                  className="kn-btn-shine !min-h-[38px] !py-1.5 !px-4 !text-xs"
-                >
-                  <span>{view.round >= view.totalRounds ? "Finish Match" : "Next Round"}</span>
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              {view.lastReveal.guesses.map((g, idx) => (
-                <div
-                  key={g.playerId}
-                  className={`kn-stagger-in rounded-xl border p-2.5 flex items-center justify-between gap-2 ${
-                    g.playerId === room.selfId
-                      ? "border-[#4ade80]/70 bg-[#144119]/60"
-                      : "border-white/15 bg-white/5"
-                  }`}
-                  style={{ animationDelay: `${idx * 75}ms` }}
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold truncate">
-                      #{idx + 1} {g.nickname}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+              {filteredRegions.map((reg) => {
+                const active = currentRegion === reg.id && !view.countryFilter;
+                return (
+                  <button
+                    key={reg.id}
+                    type="button"
+                    disabled={!isHost && room.players.length > 1}
+                    onClick={() => {
+                      applyMapConfig({ region: reg.id });
+                      setMapsModalOpen(false);
+                    }}
+                    className={`text-left rounded-xl p-3.5 border-2 bg-gradient-to-br ${reg.accent} transition-all ${
+                      active
+                        ? "border-[#4ade80] shadow-[0_0_20px_rgba(74,222,128,0.3)]"
+                        : "border-white/15 hover:border-white/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-black text-white">{reg.name}</span>
+                      {active && (
+                        <span className="rounded-full bg-[#4ade80] text-[#052e16] px-2 py-0.5 text-[10px] font-extrabold">
+                          Active
+                        </span>
+                      )}
                     </div>
-                    <div className="text-[10px] font-mono-tabular text-white/65">
-                      {g.distanceKm.toLocaleString()} km
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-xs font-mono-tabular font-extrabold text-[#4ade80]">
-                      +{g.finalScore}
-                    </div>
-                    {g.damageTaken > 0 && (
-                      <div className="text-[10px] font-mono-tabular text-rose-400">
-                        -{g.damageTaken} HP
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
+                    <p className="mt-1 text-[11px] text-white/75">{reg.subtitle}</p>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

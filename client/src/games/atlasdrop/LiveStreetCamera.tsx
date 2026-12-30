@@ -93,9 +93,22 @@ export function LiveStreetCamera({
     };
   }, [lat, lng, round, reloadNonce, mapsKey]);
 
+  useEffect(() => {
+    const clearDrag = () => {
+      dragRef.current = null;
+    };
+    window.addEventListener("pointerup", clearDrag);
+    window.addEventListener("pointercancel", clearDrag);
+    window.addEventListener("blur", clearDrag);
+    return () => {
+      window.removeEventListener("pointerup", clearDrag);
+      window.removeEventListener("pointercancel", clearDrag);
+      window.removeEventListener("blur", clearDrag);
+    };
+  }, []);
+
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     dragRef.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
-    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -121,7 +134,10 @@ export function LiveStreetCamera({
 
   if (mapsKey) {
     const combinedNonce = reloadNonce + resetNonce;
-    const paramOrder = combinedNonce % 2 === 0 ? "fov=100&language=en" : "language=en&fov=100";
+    const paramOrder =
+      combinedNonce % 2 === 0
+        ? "heading=0&pitch=0&fov=100&language=en"
+        : "language=en&fov=100&heading=0&pitch=0";
     const src = `https://www.google.com/maps/embed/v1/streetview?location=${lat},${lng}&key=${encodeURIComponent(
       mapsKey
     )}&${paramOrder}`;
@@ -134,13 +150,9 @@ export function LiveStreetCamera({
           onLoad={() => setIframeLoaded(true)}
           referrerPolicy="no-referrer-when-downgrade"
           allow="accelerometer; gyroscope; autoplay; clipboard-write; encrypted-media; picture-in-picture"
-          className={`w-full border-0 transition-opacity duration-300 ${
+          className={`w-full h-full border-0 transition-opacity duration-300 ${
             moveMode === "nmpz" ? "pointer-events-none" : ""
           } ${iframeLoaded ? "opacity-100" : "opacity-0"}`}
-          style={{
-            height: "calc(100% + 90px)",
-            transform: "translateY(-72px)",
-          }}
         />
         {!iframeLoaded && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#09150c]/95 pointer-events-none">
@@ -154,7 +166,7 @@ export function LiveStreetCamera({
           </div>
         )}
         {moveMode !== "moving" && (
-          <div className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-bold text-amber-300 pointer-events-none">
+          <div className="absolute top-14 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-bold text-amber-300 pointer-events-none">
             <Lock className="w-3 h-3" />
             <span>{moveMode === "nmpz" ? "NMPZ (Camera Locked)" : "No Move"}</span>
           </div>

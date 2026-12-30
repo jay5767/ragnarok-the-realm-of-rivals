@@ -562,15 +562,18 @@ export class RoomManager {
     return { ok: true, room };
   }
 
-  handleGameAction(
-    socketId: string,
+  findActiveRooms(): RoomRecord[] {
+    return this.store.all();
+  }
+
+  applyGameAction(
+    code: string,
+    playerId: string,
     type: string,
     payload: unknown,
     now = Date.now()
   ): { ok: true; room: RoomRecord; changed: boolean } | { ok: false; error: string } {
-    const binding = this.socketBindings.get(socketId);
-    if (!binding) return { ok: false, error: "Not in a room." };
-    const room = this.store.get(binding.code);
+    const room = this.store.get(normalizeRoomCode(code));
     if (!room) return { ok: false, error: "Room not found." };
     if (room.status !== "PLAYING" || room.gameState === null) {
       return { ok: false, error: "No active game." };
@@ -581,7 +584,7 @@ export class RoomManager {
 
     let res: ReturnType<typeof mod.handleEvent>;
     try {
-      res = mod.handleEvent(room.gameState, binding.playerId, type, payload, now);
+      res = mod.handleEvent(room.gameState, playerId, type, payload, now);
     } catch (err) {
       console.error(
         `[RoomManager] handleEvent(${type}) failed for ${room.selectedGameId} in room ${room.code}:`,
@@ -604,6 +607,17 @@ export class RoomManager {
     }
 
     return { ok: true, room, changed: res.changed };
+  }
+
+  handleGameAction(
+    socketId: string,
+    type: string,
+    payload: unknown,
+    now = Date.now()
+  ): { ok: true; room: RoomRecord; changed: boolean } | { ok: false; error: string } {
+    const binding = this.socketBindings.get(socketId);
+    if (!binding) return { ok: false, error: "Not in a room." };
+    return this.applyGameAction(binding.code, binding.playerId, type, payload, now);
   }
 
   playAgain(

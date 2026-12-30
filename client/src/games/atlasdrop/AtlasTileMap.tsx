@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { RotateCcw } from "lucide-react";
 import type { GeoPinMarker } from "../geo/WorldGeoMap";
 
 interface AtlasTileMapProps {
@@ -10,16 +11,19 @@ interface AtlasTileMapProps {
   targetPin?: { lat: number; lng: number; label: string } | null;
   hintCircle?: { lat: number; lng: number; radiusKm: number } | null;
   revealPins?: GeoPinMarker[];
+  widthPx?: number;
+  heightPx?: number;
   heightClass?: string;
   resizeKey?: string | number | boolean;
   className?: string;
+  showResetButton?: boolean;
 }
 
 function makePinIcon(color: string, label?: string, isTarget = false) {
   const size = isTarget ? 18 : 14;
   const ring = isTarget ? "#ffffff" : "#0e0e10";
   const badge = label
-    ? `<div style="position:absolute;left:50%;bottom:${size + 6}px;transform:translateX(-50%);background:rgba(14,14,16,0.9);color:#fff;padding:2px 7px;border-radius:9999px;font-size:10px;font-weight:700;white-space:nowrap;border:1px solid ${color};box-shadow:0 2px 8px rgba(0,0,0,0.4);">${label}</div>`
+    ? `<div style="position:absolute;left:50%;bottom:${size + 6}px;transform:translateX(-50%);background:rgba(14,14,16,0.92);color:#fff;padding:2px 7px;border-radius:9999px;font-size:10px;font-weight:700;white-space:nowrap;border:1px solid ${color};box-shadow:0 2px 8px rgba(0,0,0,0.45);">${label}</div>`
     : "";
   return L.divIcon({
     className: "",
@@ -36,9 +40,12 @@ export function AtlasTileMap({
   targetPin = null,
   hintCircle = null,
   revealPins = [],
-  heightClass = "h-[160px]",
+  widthPx,
+  heightPx,
+  heightClass = "h-[180px]",
   resizeKey,
   className = "",
+  showResetButton = true,
 }: AtlasTileMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -48,23 +55,43 @@ export function AtlasTileMap({
   const interactiveRef = useRef(interactive);
   interactiveRef.current = interactive;
   const lastHintKeyRef = useRef<string | null>(null);
+  const lastRevealKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
     const map = L.map(el, {
-      center: [20, 10],
-      zoom: 2,
+      center: [20, 0],
+      zoom: 1,
       minZoom: 1,
-      maxZoom: 16,
+      maxZoom: 10,
+      zoomControl: true,
       worldCopyJump: true,
       attributionControl: false,
     });
 
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 19,
+    L.control.attribution({ prefix: false, position: "bottomright" }).addTo(map);
+
+    const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      minZoom: 1,
+      maxZoom: 10,
+      attribution: "&copy; OpenStreetMap",
     }).addTo(map);
+
+    let switchedToFallback = false;
+    osmLayer.on("tileerror", () => {
+      if (switchedToFallback) return;
+      switchedToFallback = true;
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        {
+          minZoom: 1,
+          maxZoom: 10,
+          attribution: "Tiles &copy; Esri",
+        }
+      ).addTo(map);
+    });
 
     const group = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -76,16 +103,28 @@ export function AtlasTileMap({
       onSelectRef.current({ lat: wrapped.lat, lng: wrapped.lng });
     });
 
+    // Trigger immediate + delayed invalidateSize so tiles always paint immediately
+    const syncSize = () => {
+      try {
+        map.invalidateSize({ animate: false });
+      } catch {
+        // ignore unmounted map
+      }
+    };
+    requestAnimationFrame(syncSize);
+    const t50 = window.setTimeout(syncSize, 50);
+    const t220 = window.setTimeout(syncSize, 220);
+
     let rafId = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        map.invalidateSize({ animate: false });
-      });
+      rafId = requestAnimationFrame(syncSize);
     });
     ro.observe(el);
 
     return () => {
+      window.clearTimeout(t50);
+      window.clearTimeout(t220);
       cancelAnimationFrame(rafId);
       ro.disconnect();
       map.remove();
@@ -97,11 +136,23 @@ export function AtlasTileMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const t = window.setTimeout(() => {
-      map.invalidateSize({ animate: false });
-    }, 320);
-    return () => window.clearTimeout(t);
-  }, [resizeKey, heightClass]);
+    requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+    const t1 = window.setTimeout(() => map.invalidateSize({ animate: false }), 80);
+    const t2 = window.setTimeout(() => map.invalidateSize({ animate: false }), 260);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [resizeKey, widthPx, heightPx, heightClass]);
+
+  const selectedLat = selectedPin?.lat ?? null;
+  const selectedLng = selectedPin?.lng ?? null;
+  const targetLat = targetPin?.lat ?? null;
+  const targetLng = targetPin?.lng ?? null;
+  const targetLabel = targetPin?.label ?? "";
+  const hintLat = hintCircle?.lat ?? null;
+  const hintLng = hintCircle?.lng ?? null;
+  const hintRadius = hintCircle?.radiusKm ?? 0;
 
   useEffect(() => {
     const map = mapRef.current;
@@ -111,23 +162,23 @@ export function AtlasTileMap({
     group.clearLayers();
     const boundsPoints: L.LatLngExpression[] = [];
 
-    if (targetPin) {
-      const targetLatLng: L.LatLngExpression = [targetPin.lat, targetPin.lng];
+    if (targetLat !== null && targetLng !== null) {
+      const targetLatLng: L.LatLngExpression = [targetLat, targetLng];
       boundsPoints.push(targetLatLng);
       L.marker(targetLatLng, {
-        icon: makePinIcon("#10b981", targetPin.label, true),
+        icon: makePinIcon("#10b981", targetLabel, true),
         interactive: false,
       }).addTo(group);
 
       for (const pin of revealPins) {
         const pinLatLng: L.LatLngExpression = [pin.lat, pin.lng];
         boundsPoints.push(pinLatLng);
-        const color = pin.isSelf ? "#ff8a00" : "#5b8def";
+        const color = pin.isSelf ? "#22c55e" : "#5b8def";
         L.polyline([pinLatLng, targetLatLng], {
           color,
-          weight: 2,
+          weight: 2.5,
           dashArray: "5 5",
-          opacity: 0.85,
+          opacity: 0.9,
         }).addTo(group);
         L.marker(pinLatLng, {
           icon: makePinIcon(
@@ -138,19 +189,24 @@ export function AtlasTileMap({
         }).addTo(group);
       }
 
-      if (boundsPoints.length >= 2) {
-        map.fitBounds(L.latLngBounds(boundsPoints), { padding: [44, 44], maxZoom: 6 });
-      } else {
-        map.setView(targetLatLng, 4);
+      // Only fitBounds once per distinct reveal result so manual zoom/pan never snaps back
+      const revealKey = `${targetLat.toFixed(4)},${targetLng.toFixed(4)},${revealPins.length}`;
+      if (lastRevealKeyRef.current !== revealKey) {
+        lastRevealKeyRef.current = revealKey;
+        if (boundsPoints.length >= 2) {
+          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [44, 44], maxZoom: 6 });
+        } else {
+          map.setView(targetLatLng, 4);
+        }
       }
       return;
     }
 
-    if (!hintCircle) {
-      lastHintKeyRef.current = null;
-    } else {
-      const circle = L.circle([hintCircle.lat, hintCircle.lng], {
-        radius: hintCircle.radiusKm * 1000,
+    lastRevealKeyRef.current = null;
+
+    if (hintLat !== null && hintLng !== null && hintRadius > 0) {
+      const circle = L.circle([hintLat, hintLng], {
+        radius: hintRadius * 1000,
         color: "#2563eb",
         weight: 2,
         opacity: 0.85,
@@ -159,30 +215,95 @@ export function AtlasTileMap({
         interactive: false,
       }).addTo(group);
 
-      const hintKey = `${hintCircle.lat.toFixed(3)},${hintCircle.lng.toFixed(3)},${hintCircle.radiusKm}`;
+      const hintKey = `${hintLat.toFixed(3)},${hintLng.toFixed(3)},${hintRadius}`;
       if (lastHintKeyRef.current !== hintKey) {
         lastHintKeyRef.current = hintKey;
         try {
           map.fitBounds(circle.getBounds(), { padding: [20, 20], maxZoom: 5, animate: true });
         } catch {
-          // ignore if map size is 0 during mount
+          // ignore if container momentarily 0
         }
       }
+    } else {
+      lastHintKeyRef.current = null;
     }
 
-    if (selectedPin) {
-      L.marker([selectedPin.lat, selectedPin.lng], {
-        icon: makePinIcon("#ff8a00"),
+    if (selectedLat !== null && selectedLng !== null) {
+      L.marker([selectedLat, selectedLng], {
+        icon: makePinIcon("#22c55e"),
         interactive: false,
       }).addTo(group);
     }
-  }, [selectedPin, targetPin, revealPins, hintCircle]);
+  }, [
+    selectedLat,
+    selectedLng,
+    targetLat,
+    targetLng,
+    targetLabel,
+    hintLat,
+    hintLng,
+    hintRadius,
+    revealPins,
+  ]);
+
+  const handleResetView = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const map = mapRef.current;
+    if (!map) return;
+    map.invalidateSize({ animate: false });
+    map.setView([20, 0], 1, { animate: true });
+  };
 
   return (
     <div
-      ref={containerRef}
-      className={`w-full rounded-lg overflow-hidden border border-white/15 bg-[#8fd3f4] ${heightClass} ${className}`}
-      style={{ cursor: interactive ? "crosshair" : "grab" }}
-    />
+      className={`atlas-tile-map relative overflow-hidden rounded-lg border border-white/20 bg-[#aad3df] ${
+        widthPx || heightPx ? "" : `w-full ${heightClass}`
+      } ${className}`}
+      style={{
+        ...(widthPx ? { width: `${widthPx}px` } : {}),
+        ...(heightPx ? { height: `${heightPx}px` } : {}),
+      }}
+    >
+      <style>{`
+        .atlas-tile-map .leaflet-container {
+          width: 100%;
+          height: 100%;
+          background: #aad3df;
+          font-family: inherit;
+        }
+        .atlas-tile-map .leaflet-tile-pane img.leaflet-tile {
+          max-width: none !important;
+          max-height: none !important;
+          visibility: visible !important;
+          opacity: 1 !important;
+        }
+        .atlas-tile-map .leaflet-control-attribution {
+          font-size: 9px;
+          padding: 1px 5px;
+          background: rgba(10, 14, 18, 0.72);
+          color: rgba(255, 255, 255, 0.85);
+        }
+        .atlas-tile-map .leaflet-control-attribution a {
+          color: #93c5fd;
+        }
+      `}</style>
+      <div
+        ref={containerRef}
+        className="w-full h-full"
+        style={{ cursor: interactive ? "crosshair" : "grab" }}
+      />
+      {showResetButton && (
+        <button
+          type="button"
+          onClick={handleResetView}
+          onMouseDown={(e) => e.stopPropagation()}
+          title="Reset view"
+          aria-label="Reset view"
+          className="absolute top-[74px] left-[10px] z-[401] w-[30px] h-[30px] rounded-[4px] bg-white hover:bg-[#f4f4f4] text-[#222] border border-black/30 shadow flex items-center justify-center cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
   );
 }

@@ -1,0 +1,347 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Flag,
+  MessageSquare,
+  Send,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { ALLOWED_REACTIONS, type ReactionBurst, type RoomSnapshot } from "@ctp/shared";
+import { useSocket } from "../../context/SocketContext";
+import { useSound } from "../../context/SoundContext";
+import { useToast } from "../../components/Toast";
+import { DefaultCommentIcon } from "../../components/ReactionStageOverlay";
+import { getCommentTheme, matchDefaultComment } from "../../utils/defaultComments";
+
+const WORLD_ATLAS_CHIPS = [
+  "Sus",
+  "Agree",
+  "Same",
+  "Not me",
+  "Nice",
+  "GG",
+  "LUL",
+  "Loser",
+  "Clutch",
+  "Cap",
+  "GOAT",
+  "Cooked",
+  "W",
+  "L",
+  "hahahha",
+  "looserr",
+  "cmon bruh",
+  "stupid",
+  "FAAAH",
+  "Vine Boom",
+  "Fart",
+  "Anime Wow",
+  "Aayein",
+  "Alag Level",
+  "Rizz",
+  "RIP",
+] as const;
+
+interface WorldAtlasChatBoxProps {
+  room: RoomSnapshot;
+  mutedIds: Set<string>;
+  onToggleMutePlayer: (playerId: string) => void;
+  reactionsOff: boolean;
+  onToggleReactionsOff: () => void;
+}
+
+export function WorldAtlasChatBox({
+  room,
+  mutedIds,
+  onToggleMutePlayer,
+  reactionsOff,
+  onToggleReactionsOff,
+}: WorldAtlasChatBoxProps) {
+  const { sendChat, sendReaction, reactions } = useSocket();
+  const { playSound } = useSound();
+  const { showToast } = useToast();
+
+  const [collapsed, setCollapsed] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 600 : false
+  );
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [reportingMsgId, setReportingMsgId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("Inappropriate message");
+  const scrollBoxRef = useRef<HTMLDivElement | null>(null);
+  const seenBurstIdsRef = useRef<Set<string>>(new Set());
+
+  // Latest active reaction per player (auto-cleared at 2s in SocketContext)
+  const latestByPlayer = new Map<string, ReactionBurst>();
+  if (!reactionsOff) {
+    for (const r of reactions) {
+      if (mutedIds.has(r.playerId)) continue;
+      latestByPlayer.set(r.playerId, r);
+    }
+  }
+
+  useEffect(() => {
+    if (reactionsOff) return;
+    for (const r of reactions) {
+      if (seenBurstIdsRef.current.has(r.id)) continue;
+      seenBurstIdsRef.current.add(r.id);
+      if (mutedIds.has(r.playerId)) continue;
+      if (r.playerId !== room.selfId) {
+        playSound(getCommentTheme(r.emoji).sound);
+      }
+    }
+  }, [reactions, reactionsOff, mutedIds, room.selfId, playSound]);
+
+  useEffect(() => {
+    const el = scrollBoxRef.current;
+    if (el && !collapsed) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [room.chat.length, collapsed]);
+
+  const handleChipClick = (label: (typeof ALLOWED_REACTIONS)[number]) => {
+    const theme = getCommentTheme(label);
+    sendReaction(label, (res) => {
+      if (!res.ok) {
+        showToast(res.error, "error");
+        return;
+      }
+      playSound(theme.sound);
+    });
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleaned = text.trim();
+    if (!cleaned || sending) return;
+    setSending(true);
+    const res = await sendChat(cleaned);
+    setSending(false);
+    if (!res.ok) {
+      showToast(res.error, "error");
+      return;
+    }
+    const matched = matchDefaultComment(cleaned);
+    if (matched) {
+      sendReaction(matched, (r) => {
+        if (r.ok) playSound(getCommentTheme(matched).sound);
+      });
+    }
+    setText("");
+  };
+
+  const handleReportSubmit = async (msgId: string, playerId: string) => {
+    try {
+      const res = await fetch("/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          room_id: room.code,
+          user_id: playerId,
+          message_id: msgId,
+          reason: reportReason.trim() || "Inappropriate message",
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(err.error || "Could not submit report", "error");
+        return;
+      }
+      showToast("Report submitted to moderators", "success");
+      setReportingMsgId(null);
+    } catch {
+      showToast("Could not submit report", "error");
+    }
+  };
+
+  return (
+    <div
+      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`fixed z-30 flex flex-col rounded-xl border border-[#245734] bg-[#0a130d]/92 backdrop-blur-md text-white shadow-2xl transition-all ${
+        collapsed
+          ? "bottom-6 left-3 w-auto"
+          : "max-sm:bottom-[180px] max-sm:left-3 max-sm:right-3 max-sm:max-h-[40dvh] sm:bottom-6 sm:left-3 sm:w-[320px] sm:h-[260px]"
+      }`}
+    >
+      {/* Title Bar */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/10 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <MessageSquare className="w-3.5 h-3.5 text-[#4ade80] shrink-0" />
+          <span className="text-xs font-bold truncate">Live Table Chat</span>
+          {room.chat.length > 0 && (
+            <span className="text-[10px] font-mono-tabular px-1.5 py-0.2 rounded-full bg-white/10 text-white/80">
+              {room.chat.length}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleReactionsOff}
+            title={reactionsOff ? "Turn reactions on" : "Turn reactions off"}
+            aria-label={reactionsOff ? "Turn reactions on" : "Turn reactions off"}
+            className={`p-1 rounded-md text-[10px] font-bold inline-flex items-center gap-1 transition-colors ${
+              reactionsOff
+                ? "bg-rose-500/20 text-rose-300"
+                : "bg-white/10 text-white/80 hover:text-white"
+            }`}
+          >
+            {reactionsOff ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+            <span className="hidden sm:inline">{reactionsOff ? "Off" : "React"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? "Expand Live Table Chat" : "Collapse Live Table Chat"}
+            data-testid="atlas-chat-collapse-btn"
+            className="p-1 rounded-md bg-white/10 hover:bg-white/20 text-white/85"
+          >
+            {collapsed ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {!collapsed && (
+        <>
+          {/* Reaction Chips (wrap on desktop, horizontal scroll on mobile) */}
+          <div className="px-2 py-1.5 border-b border-white/10 flex flex-nowrap sm:flex-wrap gap-1 overflow-x-auto sm:overflow-y-auto max-h-[68px] shrink-0">
+            {WORLD_ATLAS_CHIPS.map((label) => {
+              const theme = getCommentTheme(label);
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => handleChipClick(label)}
+                  className={`shrink-0 px-2 py-0.5 rounded-lg border bg-black/50 text-[10px] font-semibold inline-flex items-center gap-1 hover:brightness-125 active:scale-95 cursor-pointer ${theme.pillClasses}`}
+                >
+                  <DefaultCommentIcon label={label} className={`w-2.5 h-2.5 ${theme.iconColorClass}`} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Messages List */}
+          <div
+            ref={scrollBoxRef}
+            data-testid="atlas-live-chat-list"
+            className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 space-y-2 text-[11px]"
+          >
+            {room.chat.length === 0 ? (
+              <p className="text-[11px] text-white/50">
+                No messages yet — react or chat with the table.
+              </p>
+            ) : (
+              room.chat.map((msg) => {
+                const isMuted = mutedIds.has(msg.playerId);
+                const burst = latestByPlayer.get(msg.playerId);
+                const burstTheme = burst ? getCommentTheme(burst.emoji) : null;
+                return (
+                  <div key={msg.id} className="space-y-1">
+                    {burst && burstTheme && (
+                      <div
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${burstTheme.pillClasses}`}
+                      >
+                        <DefaultCommentIcon label={burst.emoji} className="w-2.5 h-2.5" />
+                        <span>{burst.emoji}</span>
+                      </div>
+                    )}
+                    <div className="flex items-start justify-between gap-1.5 leading-snug">
+                      <div className="min-w-0 flex-1 break-words">
+                        <span className="font-bold text-[#4ade80] mr-1">{msg.nickname}:</span>
+                        <span className="text-white/90">{msg.text}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onToggleMutePlayer(msg.playerId)}
+                          title={isMuted ? "Unmute reactions" : "Mute reactions for this session"}
+                          aria-label={isMuted ? `Unmute ${msg.nickname}` : `Mute ${msg.nickname}`}
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold border transition-colors ${
+                            isMuted
+                              ? "border-amber-400/50 bg-amber-500/20 text-amber-200"
+                              : "border-white/15 bg-white/5 text-white/65 hover:text-white"
+                          }`}
+                        >
+                          {isMuted ? (
+                            <span className="inline-flex items-center gap-0.5">
+                              <VolumeX className="w-2.5 h-2.5" /> Muted
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-0.5">
+                              <Volume2 className="w-2.5 h-2.5" /> Mute
+                            </span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportingMsgId((prev) => (prev === msg.id ? null : msg.id))
+                          }
+                          title="Report message"
+                          aria-label={`Report message from ${msg.nickname}`}
+                          className="px-1.5 py-0.5 rounded text-[9px] font-bold border border-white/15 bg-white/5 text-white/65 hover:text-rose-300 hover:border-rose-400/40"
+                        >
+                          <Flag className="w-2.5 h-2.5 inline mr-0.5" />
+                          Report
+                        </button>
+                      </div>
+                    </div>
+
+                    {reportingMsgId === msg.id && (
+                      <div className="flex items-center gap-1 pt-0.5">
+                        <input
+                          type="text"
+                          value={reportReason}
+                          onChange={(e) => setReportReason(e.target.value)}
+                          placeholder="Reason..."
+                          className="flex-1 rounded bg-black/60 border border-white/20 px-2 py-0.5 text-[10px] text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleReportSubmit(msg.id, msg.playerId)}
+                          className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold"
+                        >
+                          Send
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Chat Input */}
+          <form onSubmit={handleSubmit} className="p-2 border-t border-white/10 flex gap-1.5 shrink-0">
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={200}
+              placeholder="Message table..."
+              className="flex-1 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1 text-[11px] text-white placeholder:text-white/40 focus:outline-none focus:border-[#4ade80]"
+            />
+            <button
+              type="submit"
+              disabled={sending || !text.trim()}
+              aria-label="Send message"
+              className="rounded-lg bg-[#228b3b] hover:bg-[#2aa547] disabled:opacity-45 text-white px-2.5 py-1 text-xs font-bold inline-flex items-center justify-center"
+            >
+              <Send className="w-3 h-3" />
+            </button>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}

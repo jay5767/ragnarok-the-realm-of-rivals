@@ -58,7 +58,7 @@ interface SocketContextValue {
   playAgain: () => Promise<SimpleAck>;
   backToLobby: () => Promise<SimpleAck>;
   sendChat: (text: string) => Promise<SimpleAck>;
-  sendReaction: (emoji: string) => void;
+  sendReaction: (emoji: string, cb?: (res: SimpleAck) => void) => void;
   sendGameAction: (type: string, payload?: unknown) => Promise<SimpleAck>;
   clearRoomState: () => void;
   subscribeGroupChat: (
@@ -279,12 +279,17 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
     });
 
-    sock.on(SOCKET_EVENTS.REACTION_BURST, (burst) => {
-      setReactions((prev) => [...prev.slice(-15), burst]);
+    const handleReactionIncoming = (burst: ReactionBurst) => {
+      setReactions((prev) => {
+        if (prev.some((r) => r.id === burst.id)) return prev;
+        return [...prev.slice(-15), burst];
+      });
       window.setTimeout(() => {
         setReactions((prev) => prev.filter((r) => r.id !== burst.id));
-      }, 2950);
-    });
+      }, 2000);
+    };
+    sock.on(SOCKET_EVENTS.REACTION_BURST, handleReactionIncoming);
+    sock.on(SOCKET_EVENTS.REACTION_BROADCAST, handleReactionIncoming);
 
     sock.on(SOCKET_EVENTS.ROOM_KICKED, ({ reason }) => {
       if (roomRef.current) {
@@ -538,8 +543,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     [emitSimple]
   );
 
-  const sendReaction = useCallback((emoji: string) => {
-    socketRef.current?.emit(SOCKET_EVENTS.REACTION_SEND, { emoji });
+  const sendReaction = useCallback((emoji: string, cb?: (res: SimpleAck) => void) => {
+    socketRef.current?.emit(SOCKET_EVENTS.REACTION_SEND, { emoji }, cb);
   }, []);
 
   const sendGameAction = useCallback(

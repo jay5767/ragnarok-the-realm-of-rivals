@@ -26,6 +26,18 @@ export default defineConfig({
         target: "http://localhost:3001",
         changeOrigin: true,
       },
+      "/guess": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
+      "/reports": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
+      "/maps/countries": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
       "/socket.io": {
         target: "http://localhost:3001",
         ws: true,
