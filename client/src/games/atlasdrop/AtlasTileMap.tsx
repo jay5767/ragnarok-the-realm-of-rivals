@@ -1,9 +1,12 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { RotateCcw } from "lucide-react";
 import type { GeoPinMarker } from "../geo/WorldGeoMap";
 import { googleTileScale, preloadWorldMapTiles } from "./atlasPreload";
+
+type MapLayerStyle = "m" | "p" | "y";
+const MAP_LAYER_KEY = "ragnarok-atlas-map-layer";
 
 interface AtlasTileMapProps {
   interactive?: boolean;
@@ -22,16 +25,19 @@ interface AtlasTileMapProps {
 }
 
 function makePinIcon(color: string, label?: string, isTarget = false) {
-  const size = isTarget ? 18 : 14;
-  const ring = isTarget ? "#ffffff" : "#0e0e10";
+  const width = isTarget ? 28 : 24;
+  const height = isTarget ? 34 : 30;
   const badge = label
-    ? `<div style="position:absolute;left:50%;bottom:${size + 6}px;transform:translateX(-50%);background:rgba(14,14,16,0.92);color:#fff;padding:2px 7px;border-radius:9999px;font-size:10px;font-weight:700;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;border:1px solid ${color};box-shadow:0 2px 8px rgba(0,0,0,0.45);">${label}</div>`
+    ? `<div style="position:absolute;left:50%;bottom:${height + 5}px;transform:translateX(-50%);background:rgba(10,16,13,0.92);color:#fff;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;border:1px solid ${color};box-shadow:0 3px 10px rgba(0,0,0,0.45);backdrop-filter:blur(4px);">${label}</div>`
     : "";
+  const innerDot = isTarget
+    ? `<path d="M12 5.2l1.35 2.75 3.05.44-2.2 2.15.52 3.03L12 12.14l-2.72 1.43.52-3.03-2.2-2.15 3.05-.44z" fill="#ffffff"/>`
+    : `<circle cx="12" cy="10.5" r="3.6" fill="#ffffff"/>`;
   return L.divIcon({
     className: "",
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-    html: `<div style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:${color};border:2.5px solid ${ring};box-shadow:0 0 12px ${color};">${badge}</div>`,
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height],
+    html: `<div style="position:relative;width:${width}px;height:${height}px;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.55));">${badge}<svg viewBox="0 0 24 30" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><path d="M12 1C5.9 1 1 5.9 1 12c0 7.6 9.4 16.3 10.3 17.1a1 1 0 0 0 1.4 0C13.6 28.3 23 19.6 23 12 23 5.9 18.1 1 12 1z" fill="${color}" stroke="#09150e" stroke-width="1.6"/>${innerDot}</svg></div>`,
   });
 }
 
@@ -53,6 +59,12 @@ export function AtlasTileMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const baseTileLayerRef = useRef<L.TileLayer | null>(null);
+  const [mapLayerStyle, setMapLayerStyle] = useState<MapLayerStyle>(() => {
+    if (typeof window === "undefined") return "m";
+    const saved = localStorage.getItem(MAP_LAYER_KEY);
+    return saved === "p" || saved === "y" ? saved : "m";
+  });
   const onSelectRef = useRef(onSelectPin);
   onSelectRef.current = onSelectPin;
   const onDragRef = useRef(onDragStateChange);
@@ -71,18 +83,17 @@ export function AtlasTileMap({
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
-    const initialZoom =
-      widthPx && widthPx <= 190 ? 0 : widthPx && widthPx <= 280 ? 0.5 : 1.25;
+    const initialZoom = !widthPx || widthPx > 320 ? 2 : 1;
 
     const map = L.map(el, {
       center: [22, 8],
       zoom: initialZoom,
       minZoom: 0,
       maxZoom: 10,
-      zoomSnap: 0.25,
-      zoomDelta: 0.5,
-      wheelDebounceTime: 40,
-      wheelPxPerZoomLevel: 85,
+      zoomSnap: 1,
+      zoomDelta: 1,
+      wheelDebounceTime: 50,
+      wheelPxPerZoomLevel: 90,
       preferCanvas: true,
       zoomControl: true,
       worldCopyJump: true,
@@ -95,7 +106,7 @@ export function AtlasTileMap({
 
     const tileScale = googleTileScale();
     const primaryLayer = L.tileLayer(
-      `https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en&scale=${tileScale}`,
+      `https://mt{s}.google.com/vt/lyrs=${mapLayerStyle}&x={x}&y={y}&z={z}&hl=en&scale=${tileScale}`,
       {
         subdomains: ["0", "1", "2", "3"],
         minZoom: 0,
@@ -105,6 +116,7 @@ export function AtlasTileMap({
         attribution: "&copy; Google",
       }
     ).addTo(map);
+    baseTileLayerRef.current = primaryLayer;
 
     primaryLayer.on("tileloadstart", (ev: L.TileEvent) => {
       if (ev.tile && ev.tile.tagName === "IMG") {
@@ -316,19 +328,28 @@ export function AtlasTileMap({
     revealPins,
   ]);
 
+  useEffect(() => {
+    const layer = baseTileLayerRef.current;
+    if (!layer) return;
+    const tileScale = googleTileScale();
+    layer.setUrl(`https://mt{s}.google.com/vt/lyrs=${mapLayerStyle}&x={x}&y={y}&z={z}&hl=en&scale=${tileScale}`);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(MAP_LAYER_KEY, mapLayerStyle);
+    }
+  }, [mapLayerStyle]);
+
   const handleResetView = (e: React.MouseEvent) => {
     e.stopPropagation();
     const map = mapRef.current;
     if (!map) return;
     map.invalidateSize({ animate: false });
-    const resetZoom =
-      widthPx && widthPx <= 190 ? 0 : widthPx && widthPx <= 280 ? 0.5 : 1.25;
+    const resetZoom = !widthPx || widthPx > 320 ? 2 : 1;
     map.setView([22, 8], resetZoom, { animate: true });
   };
 
   return (
     <div
-      className={`atlas-tile-map relative isolate overflow-hidden rounded-lg border border-white/20 bg-[#77d1f6] ${
+      className={`atlas-tile-map relative isolate overflow-hidden rounded-xl border border-white/25 bg-[#77d1f6] shadow-2xl ${
         widthPx || heightPx ? "" : `w-full ${heightClass}`
       } ${className}`}
       style={{
@@ -349,9 +370,30 @@ export function AtlasTileMap({
           visibility: visible !important;
           opacity: 1 !important;
         }
+        .atlas-tile-map .leaflet-bar {
+          border: 1px solid rgba(255, 255, 255, 0.22) !important;
+          border-radius: 10px !important;
+          overflow: hidden;
+          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+        }
+        .atlas-tile-map .leaflet-bar a {
+          width: 28px !important;
+          height: 28px !important;
+          line-height: 27px !important;
+          background: rgba(11, 22, 16, 0.88) !important;
+          color: #ffffff !important;
+          border-bottom-color: rgba(255, 255, 255, 0.14) !important;
+          font-weight: 800 !important;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+        .atlas-tile-map .leaflet-bar a:hover {
+          background: #1d5e2a !important;
+          color: #4ade80 !important;
+        }
         .atlas-tile-map .leaflet-control-attribution {
           font-size: 9px;
-          padding: 1px 5px;
+          padding: 1px 6px;
+          border-top-left-radius: 6px;
           background: rgba(10, 14, 18, 0.72);
           color: rgba(255, 255, 255, 0.85);
         }
@@ -364,6 +406,34 @@ export function AtlasTileMap({
         className="w-full h-full"
         style={{ cursor: interactive ? "crosshair" : "grab" }}
       />
+      {/* Modern Top-Right Map Layer Switcher (Road / Terrain / Sat) */}
+      <div
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        className="absolute top-2 right-2 z-[401] inline-flex items-center rounded-lg bg-[#0b1610]/88 backdrop-blur-md border border-white/20 p-0.5 shadow-lg"
+      >
+        {(
+          [
+            { id: "m", label: "Map" },
+            { id: "p", label: "Terrain" },
+            { id: "y", label: "Sat" },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => setMapLayerStyle(opt.id)}
+            className={`px-1.5 py-0.5 rounded-[5px] text-[9px] font-extrabold transition-colors cursor-pointer ${
+              mapLayerStyle === opt.id
+                ? "bg-[#228b3b] text-white"
+                : "text-white/75 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
       {showResetButton && (
         <button
           type="button"
@@ -371,7 +441,7 @@ export function AtlasTileMap({
           onMouseDown={(e) => e.stopPropagation()}
           title="Reset view"
           aria-label="Reset view"
-          className="absolute top-[74px] left-[10px] z-[401] w-[30px] h-[30px] rounded-[4px] bg-white hover:bg-[#f4f4f4] text-[#222] border border-black/30 shadow flex items-center justify-center cursor-pointer"
+          className="absolute top-[74px] left-[10px] z-[401] w-[30px] h-[30px] rounded-[10px] bg-[#0b1610]/90 hover:bg-[#1d5e2a] text-white hover:text-[#4ade80] border border-white/25 shadow-lg flex items-center justify-center cursor-pointer transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>

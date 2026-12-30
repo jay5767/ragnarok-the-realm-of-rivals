@@ -111,26 +111,58 @@ export function AtlasMapsPage() {
           No countries matched &ldquo;{search}&rdquo;.
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {filtered.map((country) => (
             <button
               key={country.code}
               type="button"
               onClick={() => void handleSelectCountry(country.name)}
-              className="group rounded-xl border border-[var(--border)] hover:border-emerald-500/70 bg-[var(--surface)] p-4 text-left transition-all flex items-center gap-3 shadow-sm hover:shadow-md"
+              className="group relative h-32 sm:h-36 rounded-2xl overflow-hidden border border-[#245734]/70 hover:border-[#4ade80] bg-[#0a1b10] text-left transition-all shadow-lg hover:shadow-[0_12px_28px_rgba(34,139,59,0.28)] hover:-translate-y-0.5 cursor-pointer"
             >
-              <span
-                className="text-3xl leading-none shrink-0 font-emoji"
+              <img
+                src={`https://flagcdn.com/h240/${country.code.toLowerCase()}.png`}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+                className="absolute inset-0 w-full h-full object-cover opacity-55 group-hover:opacity-75 group-hover:scale-105 transition-all duration-300"
+              />
+              <div
                 aria-hidden="true"
-              >
-                {country.flag}
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-[var(--text)] group-hover:text-emerald-400 truncate">
-                  {country.name}
+                className="absolute inset-0"
+                style={{
+                  background:
+                    "linear-gradient(180deg, rgba(6,16,10,0.22) 0%, rgba(7,20,12,0.88) 72%, rgba(7,16,10,0.96) 100%)",
+                }}
+              />
+
+              <div className="relative z-10 h-full p-3.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="inline-flex items-center justify-center rounded-lg bg-black/55 backdrop-blur-sm border border-white/15 px-2 py-0.5 text-lg leading-none font-emoji"
+                    aria-hidden="true"
+                  >
+                    {country.flag}
+                  </span>
+                  <span className="rounded-full bg-[#144119]/90 border border-[#4ade80]/40 px-2 py-0.5 text-[10px] font-mono-tabular font-extrabold uppercase text-[#4ade80]">
+                    {country.code}
+                  </span>
                 </div>
-                <div className="text-[11px] font-mono-tabular text-[var(--muted)] uppercase">
-                  {country.code}
+
+                <div className="flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm sm:text-base font-black text-white group-hover:text-[#4ade80] truncate transition-colors">
+                      {country.name}
+                    </div>
+                    <div className="text-[10px] font-semibold text-white/65">
+                      Street View Map
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-white/10 group-hover:bg-[#228b3b] px-2.5 py-0.5 text-[10px] font-extrabold text-white transition-colors">
+                    Play →
+                  </span>
                 </div>
               </div>
             </button>

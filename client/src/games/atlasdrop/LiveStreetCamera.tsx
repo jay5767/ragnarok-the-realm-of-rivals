@@ -137,7 +137,12 @@ export function LiveStreetCamera({
     setZoom((z) => Math.max(1, Math.min(2.8, Number((z + delta).toFixed(2)))));
   };
 
-  if (!useEmbedFallback) {
+  // Use real Google Maps Embed gliding Street View for Moving mode (supports
+  // 3D road cursor oval & click-anywhere smooth road gliding just like WorldGuessr).
+  // Use instant WebGL FastStreetViewCanvas for No Move, NMPZ, or when no Maps key exists.
+  const shouldUseGlidingEmbed = Boolean(mapsKey) && moveMode === "moving" && !useEmbedFallback;
+
+  if (!shouldUseGlidingEmbed && !useEmbedFallback) {
     return (
       <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>
         <FastStreetViewCanvas
@@ -174,10 +179,16 @@ export function LiveStreetCamera({
           key={`${lat}-${lng}-${combinedNonce}`}
           title="Atlas Drop 360 Street View Camera"
           src={src}
+          loading="eager"
           onLoad={() => setIframeLoaded(true)}
           referrerPolicy="no-referrer-when-downgrade"
           allow="accelerometer; gyroscope; autoplay; clipboard-write; encrypted-media; picture-in-picture"
-          className={`w-full h-full border-0 transition-opacity duration-300 ${
+          style={{
+            width: "100%",
+            height: "calc(100% + 76px)",
+            transform: "translateY(-76px)",
+          }}
+          className={`border-0 transition-opacity duration-300 ${
             moveMode === "nmpz" ? "pointer-events-none" : ""
           } ${iframeLoaded ? "opacity-100" : "opacity-0"}`}
         />

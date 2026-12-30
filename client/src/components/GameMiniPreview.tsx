@@ -40,7 +40,7 @@ export function GameMiniPreview({ gameId }: { gameId: string }) {
         {gameId === "dots-and-boxes" && <DotsMini tick={tick} />}
         {gameId === "football" && <FootballMini stopAnimations={stopAnimations} />}
         {gameId === "carrom" && <CarromMini stopAnimations={stopAnimations} />}
-        {gameId === "atlas-drop" && <AtlasDropMini stopAnimations={stopAnimations} />}
+        {gameId === "atlas-drop" && <AtlasDropMini tick={tick} stopAnimations={stopAnimations} />}
       </div>
     </div>
   );
@@ -362,16 +362,60 @@ function CarromMini({ stopAnimations }: { stopAnimations: boolean }) {
   );
 }
 
-function AtlasDropMini({ stopAnimations }: { stopAnimations: boolean }) {
+function AtlasDropMini({ tick, stopAnimations }: { tick: number; stopAnimations: boolean }) {
+  const step = stopAnimations ? 2 : tick % 4;
   return (
-    <div className="relative w-full h-16 rounded-lg border border-amber-500/35 bg-[#121318] overflow-hidden flex items-center justify-center">
-      <div className="w-10 h-10 rounded-full border border-sky-400/40 bg-sky-500/10 flex items-center justify-center">
-        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-        {!stopAnimations && <span className="absolute h-6 w-6 rounded-full border border-amber-400/60 kn-radar-ring" />}
+    <div className="relative w-full h-[88px] rounded-lg border border-emerald-500/40 bg-[#08150d] overflow-hidden">
+      {/* Scenic 360 street view pan */}
+      <motion.img
+        src="/images/games/atlas-drop.jpg"
+        alt=""
+        animate={stopAnimations ? { x: 0 } : { x: step === 0 ? 0 : step === 1 ? -14 : step === 2 ? -6 : 6 }}
+        transition={{ duration: 0.6, ease: "easeInOut" }}
+        className="w-[116%] max-w-none h-full object-cover opacity-80"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-t from-[#050d08]/90 via-transparent to-[#050d08]/60"
+      />
+
+      {/* Top micro HUD */}
+      <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 text-[9px] font-extrabold">
+        <span className="rounded-full bg-black/75 border border-emerald-400/40 px-2 py-0.5 text-emerald-300">
+          360° GLIDE
+        </span>
+        <span className="rounded-full bg-[#144119]/90 border border-white/20 px-2 py-0.5 font-mono-tabular text-amber-300">
+          {step >= 2 ? "14 km · +4,940 pts" : `R1/5 · ${39 - step * 4}s`}
+        </span>
       </div>
-      <span className="ml-3 text-[10px] font-mono-tabular font-bold text-amber-300">
-        4,920 pts
-      </span>
+
+      {/* Simulated clicking road target oval */}
+      {step <= 1 && (
+        <motion.div
+          animate={stopAnimations ? undefined : { scale: [0.85, 1.05, 0.85], opacity: [0.55, 0.95, 0.55] }}
+          transition={stopAnimations ? undefined : { repeat: Infinity, duration: 1.2 }}
+          className="absolute bottom-3 left-1/3 w-8 h-3.5 rounded-full border-2 border-white/85 bg-white/25 shadow-[0_0_12px_rgba(255,255,255,0.65)]"
+        />
+      )}
+
+      {/* Animated corner WorldGuessr-style minimap & pin reveal */}
+      <div className="absolute bottom-1.5 right-1.5 w-24 h-12 rounded-md border border-white/30 bg-[#77d1f6] overflow-hidden shadow-lg">
+        <svg viewBox="0 0 96 48" className="w-full h-full" aria-hidden="true">
+          <path d="M10 12 L25 9 L29 19 L17 24 Z" fill="#9de0a8" stroke="#53a068" strokeWidth="0.6" />
+          <path d="M22 25 L32 28 L29 42 L21 38 Z" fill="#9de0a8" stroke="#53a068" strokeWidth="0.6" />
+          <path d="M40 9 L66 7 L84 13 L79 28 L61 25 L48 37 L41 26 Z" fill="#a7e5b1" stroke="#53a068" strokeWidth="0.6" />
+          <path d="M72 31 L85 33 L82 42 L71 39 Z" fill="#9de0a8" stroke="#53a068" strokeWidth="0.6" />
+          {step >= 1 && (
+            <circle cx="52" cy="18" r="2.8" fill="#22c55e" stroke="#ffffff" strokeWidth="1" />
+          )}
+          {step >= 2 && (
+            <>
+              <line x1="52" y1="18" x2="56" y2="16" stroke="#111827" strokeWidth="1.2" strokeDasharray="2 1.5" />
+              <circle cx="56" cy="16" r="2.6" fill="#ffd700" stroke="#0b150e" strokeWidth="1" />
+            </>
+          )}
+        </svg>
+      </div>
     </div>
   );
 }
