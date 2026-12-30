@@ -9,7 +9,8 @@ export type StopwatchMode =
   | "bullseye"
   | "dont_go_over"
   | "knockout"
-  | "relay";
+  | "relay"
+  | "timer_imposter";
 
 export type StopwatchPlayStyle = "simultaneous" | "turn_by_turn";
 
@@ -20,6 +21,7 @@ export type ExactTimePreset = "1" | "3" | "5" | "10" | "surprise" | "custom";
 export type StopwatchPhase =
   | "ATTEMPT"
   | "GUESS_INPUT"
+  | "IMPOSTER_VOTE"
   | "REVEAL"
   | "FREE_FORM";
 
@@ -38,6 +40,8 @@ export interface StopwatchSettings {
   relayTargetSec: number;
   relayCoop: boolean;
   showLiveCount?: boolean;
+  passThePhone?: boolean;
+  radialDial?: boolean;
 }
 
 export interface StopwatchAttemptRecord {
@@ -108,6 +112,10 @@ export interface StopwatchState {
   runnerId: string | null;
   runnerElapsedSec: number | null;
   guessesByPlayer: Record<string, number>; // playerId -> guessed seconds
+
+  // Timer Imposter
+  imposterId?: string | null;
+  imposterVotes?: Record<string, string>;
 
   // Don't go over
   dontGoOverLimitSec: number;

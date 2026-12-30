@@ -30,6 +30,7 @@ export const MODE_LABELS: Record<StopwatchMode, string> = {
   dont_go_over: "Don't Go Over",
   knockout: "Knockout",
   relay: "Relay",
+  timer_imposter: "Timer Imposter",
 };
 
 /** Rounds milliseconds cleanly to 0.01s resolution. */

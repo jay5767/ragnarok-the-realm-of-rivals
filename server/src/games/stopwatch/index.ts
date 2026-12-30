@@ -33,6 +33,7 @@ export const stopwatchSettingsSchema = z.object({
     "dont_go_over",
     "knockout",
     "relay",
+    "timer_imposter",
   ]),
   playStyle: z.enum(["simultaneous", "turn_by_turn"]),
   rounds: z.coerce.number().int().min(1).max(10),
@@ -47,6 +48,8 @@ export const stopwatchSettingsSchema = z.object({
   relayTargetSec: z.coerce.number().int().min(5).max(60),
   relayCoop: z.boolean(),
   showLiveCount: z.boolean().default(true),
+  passThePhone: z.boolean().optional().default(false),
+  radialDial: z.boolean().optional().default(false),
 });
 
 const STOPWATCH_META: GameMeta = {
@@ -81,6 +84,8 @@ const STOPWATCH_META: GameMeta = {
     relayTargetSec: 15,
     relayCoop: false,
     showLiveCount: true,
+    passThePhone: false,
+    radialDial: false,
   },
   settingsSchema: [
     {
@@ -97,7 +102,20 @@ const STOPWATCH_META: GameMeta = {
         { value: "dont_go_over", label: "Don't Go Over", description: "Get as close to the target as possible without exceeding it — going over busts!" },
         { value: "knockout", label: "Knockout", description: "The player furthest from the target each round is knocked out until one remains." },
         { value: "relay", label: "Relay", description: "Teammates chain consecutive stops to hit a combined total target time." },
+        { value: "timer_imposter", label: "Timer Imposter", description: "Everyone sees the target time except 1 secret Imposter! Stop the clock blind, then vote out the faker." },
       ],
+    },
+    {
+      key: "passThePhone",
+      label: "Pass the Phone (Local Party)",
+      type: "boolean",
+      description: "Optional local mode: pass one phone between 2–8 players before revealing round times.",
+    },
+    {
+      key: "radialDial",
+      label: "Circular Radial Tick Dial",
+      type: "boolean",
+      description: "Optional StopTheTimer-style circular tick dial around the stopwatch display.",
     },
     {
       key: "playStyle",
@@ -250,7 +268,7 @@ function buildRoundState(state: StopwatchState, now: number): StopwatchState {
   let dontGoOverLimitSec = state.dontGoOverLimitSec;
   let runnerId = state.runnerId;
 
-  if (mode === "target" || mode === "bullseye" || mode === "knockout") {
+  if (mode === "target" || mode === "bullseye" || mode === "knockout" || mode === "timer_imposter") {
     targetSec = pickRandomTarget(settings.targetMinSec, settings.targetMaxSec);
   } else if (mode === "exact_time") {
     targetSec = pickExactTarget(settings);
@@ -282,6 +300,11 @@ function buildRoundState(state: StopwatchState, now: number): StopwatchState {
       ? state.relayOrder
       : state.players.map((p) => p.id);
 
+  const imposterId =
+    mode === "timer_imposter" && state.players.length >= 2
+      ? state.players[Math.floor(Math.random() * state.players.length)].id
+      : null;
+
   return {
     ...state,
     phase: "ATTEMPT",
@@ -297,6 +320,8 @@ function buildRoundState(state: StopwatchState, now: number): StopwatchState {
     runnerId,
     runnerElapsedSec: null,
     guessesByPlayer: {},
+    imposterId,
+    imposterVotes: {},
     dontGoOverLimitSec,
     dontGoOverTotalSec: 0,
     dontGoOverTurns: [],
@@ -336,7 +361,20 @@ function resolveSimultaneousOrTurnEnd(state: StopwatchState, now: number): {
   let title = "Round Reveal";
   let subtitle = "";
 
-  if (mode === "target") {
+  if (mode === "timer_imposter" && state.players.length >= 2 && state.imposterId) {
+    return {
+      state: {
+        ...state,
+        phase: "IMPOSTER_VOTE",
+        imposterVotes: {},
+        phaseStartedAt: now,
+        phaseTotalSec: 35,
+        phaseDeadline: now + 35_000,
+      },
+    };
+  }
+
+  if (mode === "target" || mode === "timer_imposter") {
     const valid = attempts.filter((a) => !a.timedOut);
     if (valid.length > 0) {
       const minErr = Math.min(...valid.map((a) => a.absErrorSec));
@@ -587,6 +625,88 @@ function resolveSimultaneousOrTurnEnd(state: StopwatchState, now: number): {
   };
 }
 
+function resolveTimerImposterVote(state: StopwatchState, now: number): {
+  state: StopwatchState;
+  finished?: ReturnType<typeof buildStopwatchSummary>;
+} {
+  const impId = state.imposterId ?? "";
+  const votes = state.imposterVotes ?? {};
+  const counts: Record<string, number> = {};
+  for (const targetId of Object.values(votes)) {
+    counts[targetId] = (counts[targetId] ?? 0) + 1;
+  }
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const topCount = sorted[0]?.[1] ?? 0;
+  const leaders = sorted.filter(([, c]) => c === topCount).map(([id]) => id);
+  const impCaught = topCount > 0 && leaders.length === 1 && leaders[0] === impId;
+
+  const nextScores = { ...state.scores };
+  const participants = getParticipantsForAttempt(state);
+  const attempts: StopwatchAttemptRecord[] = participants.map((pid) => {
+    const existing = state.submittedByPlayer[pid];
+    const p = state.players.find((pl) => pl.id === pid);
+    const base: StopwatchAttemptRecord = existing
+      ? { ...existing }
+      : {
+          playerId: pid,
+          nickname: p?.nickname ?? "Player",
+          elapsedSec: 0,
+          targetSec: state.targetSec,
+          deltaSec: -state.targetSec,
+          absErrorSec: Number.POSITIVE_INFINITY,
+          pointsAwarded: 0,
+          hitLabel: "Timed Out",
+          timedOut: true,
+        };
+    if (pid === impId) {
+      if (!impCaught) {
+        nextScores[pid] = (nextScores[pid] ?? 0) + 4;
+        base.pointsAwarded = 4;
+        base.hitLabel = "Imposter Escaped (+4)";
+      } else {
+        base.hitLabel = "Caught Imposter";
+      }
+    } else if (impCaught && votes[pid] === impId) {
+      nextScores[pid] = (nextScores[pid] ?? 0) + 3;
+      base.pointsAwarded = 3;
+      base.hitLabel = "Spotted Faker (+3)";
+    } else if (impCaught) {
+      nextScores[pid] = (nextScores[pid] ?? 0) + 1;
+      base.pointsAwarded = 1;
+      base.hitLabel = "Crew Won (+1)";
+    }
+    return base;
+  });
+
+  const impName = state.players.find((p) => p.id === impId)?.nickname ?? "Imposter";
+  const winnerIds = impCaught
+    ? state.players.filter((p) => p.id !== impId).map((p) => p.id)
+    : [impId];
+
+  const nextState: StopwatchState = {
+    ...state,
+    scores: nextScores,
+    phase: "REVEAL",
+    phaseStartedAt: now,
+    phaseDeadline: null,
+    phaseTotalSec: 0,
+    lastReveal: {
+      title: impCaught
+        ? `${impName} was caught as the Timer Imposter!`
+        : `${impName} fooled the table and escaped!`,
+      subtitle: `Target was ${state.targetSec.toFixed(2)}s`,
+      attempts,
+      winnerIds,
+      bestShotId: winnerIds[0] ?? null,
+    },
+  };
+
+  if (state.round >= state.totalRounds) {
+    return { state: nextState, finished: buildStopwatchSummary(nextState) };
+  }
+  return { state: nextState };
+}
+
 function resolveGuessTheTime(state: StopwatchState, now: number): StopwatchState {
   const realSec = state.runnerElapsedSec ?? 0;
   const runner = state.players.find((p) => p.id === state.runnerId);
@@ -828,6 +948,23 @@ export const stopwatchServerModule: ServerGameModule<StopwatchState, StopwatchSe
       }
 
       return { state, changed: false };
+    }
+
+    if (eventType === "vote_imposter") {
+      if (state.phase !== "IMPOSTER_VOTE" || state.settings.mode !== "timer_imposter") {
+        return { state, changed: false };
+      }
+      const targetId = String((payload as { targetId?: string })?.targetId ?? "");
+      if (!state.players.some((p) => p.id === targetId)) {
+        return { state, changed: false, error: "Invalid player." };
+      }
+      const imposterVotes = { ...(state.imposterVotes ?? {}), [playerId]: targetId };
+      const updated = { ...state, imposterVotes };
+      if (Object.keys(imposterVotes).length >= state.players.length) {
+        const res = resolveTimerImposterVote(updated, now);
+        return { state: res.state, changed: true, finished: res.finished };
+      }
+      return { state: updated, changed: true };
     }
 
     if (eventType === "toggle_live_count") {
@@ -1207,6 +1344,11 @@ export const stopwatchServerModule: ServerGameModule<StopwatchState, StopwatchSe
       return { state: resolveGuessTheTime(state, now), changed: true };
     }
 
+    if (state.phase === "IMPOSTER_VOTE") {
+      const res = resolveTimerImposterVote(state, now);
+      return { state: res.state, changed: true, finished: res.finished };
+    }
+
     if (state.phase === "ATTEMPT") {
       if (state.settings.mode === "guess_the_time") {
         const started = state.startedAtByPlayer[state.runnerId ?? ""] ?? state.phaseStartedAt;
@@ -1315,7 +1457,12 @@ export const stopwatchServerModule: ServerGameModule<StopwatchState, StopwatchSe
       modeLabel: MODE_LABELS[state.settings.mode],
       playStyle: state.settings.playStyle,
       isTurnBased: isTurnBasedMode(state.settings),
-      showLiveCount: state.settings.showLiveCount !== false,
+      showLiveCount:
+        state.settings.mode === "timer_imposter"
+          ? false
+          : state.settings.showLiveCount !== false,
+      passThePhone: Boolean(state.settings.passThePhone),
+      radialDial: Boolean(state.settings.radialDial),
       tolerance: state.settings.tolerance,
       phase: state.phase,
       round: state.round,
@@ -1323,7 +1470,17 @@ export const stopwatchServerModule: ServerGameModule<StopwatchState, StopwatchSe
       phaseDeadline: state.phaseDeadline,
       phaseTotalSec: state.phaseTotalSec,
 
-      targetSec: state.settings.mode === "guess_the_time" ? null : myTargetSec,
+      targetSec:
+        state.settings.mode === "guess_the_time" ||
+        (state.settings.mode === "timer_imposter" &&
+          !isReveal &&
+          playerId === state.imposterId)
+          ? null
+          : myTargetSec,
+      isImposter:
+        state.settings.mode === "timer_imposter" && playerId === state.imposterId,
+      imposterId: isReveal ? state.imposterId ?? null : null,
+      imposterVotes: state.imposterVotes ?? {},
       activePlayerId: isTurnBasedMode(state.settings)
         ? state.turnOrder[state.currentTurnIdx] ?? null
         : null,
