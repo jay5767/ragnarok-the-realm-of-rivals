@@ -13,7 +13,8 @@ import {
   Trophy,
 } from "lucide-react";
 import type { GamePlayProps } from "../../registry/GameRegistry";
-import { WorldGeoMap, type GeoPinMarker } from "../geo/WorldGeoMap";
+import type { GeoPinMarker } from "../geo/WorldGeoMap";
+import { AtlasTileMap } from "./AtlasTileMap";
 import { LiveStreetCamera } from "./LiveStreetCamera";
 import { useSound } from "../../context/SoundContext";
 import { Confetti } from "../../components/Confetti";
@@ -159,7 +160,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           />
         ) : (
           <div className="w-full h-full bg-[#0e0e10] p-3">
-            <WorldGeoMap
+            <AtlasTileMap
               interactive={false}
               selectedPin={view.myGuess}
               targetPin={
@@ -173,6 +174,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               }
               revealPins={revealPins}
               heightClass="h-full"
+              resizeKey={view.phase}
             />
           </div>
         )}
@@ -286,7 +288,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               </button>
             </div>
 
-            <WorldGeoMap
+            <AtlasTileMap
               interactive={!isLocked && !isEliminated}
               selectedPin={view.myGuess ?? draftPin}
               onSelectPin={(coords) => {
@@ -294,6 +296,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
                 setDraftPin(coords);
               }}
               heightClass={mapExpanded ? "h-[240px] sm:h-[310px]" : "h-[145px] sm:h-[175px]"}
+              resizeKey={mapExpanded}
             />
 
             {!isLocked && !isEliminated && (

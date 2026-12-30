@@ -104,9 +104,10 @@ export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreet
   };
 
   if (mapsKey) {
+    const paramOrder = reloadNonce % 2 === 0 ? "fov=100&language=en" : "language=en&fov=100";
     const src = `https://www.google.com/maps/embed/v1/streetview?location=${lat},${lng}&key=${encodeURIComponent(
       mapsKey
-    )}&fov=100&language=en&r=${reloadNonce}`;
+    )}&${paramOrder}`;
     return (
       <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>
         <iframe
