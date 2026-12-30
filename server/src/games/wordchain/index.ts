@@ -40,6 +40,7 @@ export interface WordChainSettings {
   chosenLetter: string;
   bannedLettersCount: number;
   vsBot?: boolean;
+  circularTable?: boolean;
 }
 
 export interface WordHistoryEntry {
@@ -145,6 +146,7 @@ export const wordChainSettingsSchema = z.object({
   chosenLetter: z.string().min(1).max(6),
   bannedLettersCount: z.coerce.number().int().min(1).max(4),
   vsBot: z.boolean().optional().default(false),
+  circularTable: z.boolean().optional().default(false),
 });
 
 const WORD_CHAIN_META: GameMeta = {
@@ -180,6 +182,7 @@ const WORD_CHAIN_META: GameMeta = {
     chosenLetter: "random",
     bannedLettersCount: 2,
     vsBot: false,
+    circularTable: false,
   },
   settingsSchema: [
     {
@@ -187,6 +190,12 @@ const WORD_CHAIN_META: GameMeta = {
       label: "Practice vs Word Bot",
       type: "boolean",
       description: "Play solo or with friends against LexiBot (allows 1 player to start).",
+    },
+    {
+      key: "circularTable",
+      label: "Circular Table Ring (JKLM Style)",
+      type: "boolean",
+      description: "Optional layout: arrange players in a circle with a rotating turn arrow around the reactor.",
     },
     {
       key: "mode",
@@ -1193,6 +1202,7 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
       participants: state.players,
       autoJoinQueueIds: state.autoJoinQueueIds,
       vsBot: Boolean(state.settings.vsBot),
+      circularTable: Boolean(state.settings.circularTable),
     };
   },
 };
