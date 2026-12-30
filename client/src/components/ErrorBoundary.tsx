@@ -11,6 +11,14 @@ interface ErrorBoundaryState {
   message: string;
 }
 
+const CHUNK_RELOAD_KEY = "ragnarok-chunk-reload-at";
+
+function isChunkLoadError(msg: string): boolean {
+  return /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(
+    msg
+  );
+}
+
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false, message: "" };
 
@@ -23,9 +31,21 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[ErrorBoundary]", error, info.componentStack);
+    const msg = error?.message || "";
+    if (isChunkLoadError(msg)) {
+      const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || "0");
+      if (Date.now() - last > 15_000) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+      }
+    }
   }
 
   handleRetry = () => {
+    if (isChunkLoadError(this.state.message)) {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, message: "" });
     this.props.onReset?.();
   };

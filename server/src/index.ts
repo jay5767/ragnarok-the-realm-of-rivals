@@ -737,10 +737,26 @@ export function createAppServer() {
       res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
       res.type("text/plain; charset=utf-8").sendFile(f);
     });
-    app.use(express.static(clientDistDir, { redirect: false }));
+    app.use(
+      express.static(clientDistDir, {
+        redirect: false,
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else {
+            res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+          }
+        },
+      })
+    );
     app.get("*", (req, res, next) => {
       if (req.path.startsWith("/api") || req.path.startsWith("/socket.io")) {
         return next();
+      }
+      if (req.path.startsWith("/assets/")) {
+        res.status(404).type("text/plain").send("Asset not found");
+        return;
       }
       const cfg = getAuthConfig();
       if (req.path === `/${cfg.adminPath}` || req.path.startsWith(`/${cfg.adminPath}/`)) {
@@ -748,6 +764,7 @@ export function createAppServer() {
           res.status(404).send("Not found");
           return;
         }
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
         res.setHeader("X-Robots-Tag", "noindex, nofollow");
         res.sendFile(clientIndexHtml);
         return;
@@ -763,6 +780,7 @@ export function createAppServer() {
       if (meta.robots !== "index, follow") {
         res.setHeader("X-Robots-Tag", meta.robots);
       }
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
       const status = meta.isKnownRoute ? 200 : 404;
       res.status(status).type("html").send(html);
     });
