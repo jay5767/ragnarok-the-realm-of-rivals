@@ -606,34 +606,114 @@ export function SettingsPage() {
           )}
 
           {section === "privacy" && (
-            <div className="rounded-2xl border border-violet-200 dark:border-violet-500/25 bg-white dark:bg-[#0e0a1b]/95 p-6 space-y-4">
-              <h2 className="text-base font-extrabold flex items-center gap-2">
-                <Shield className="w-4 h-4 text-violet-400" /> Privacy & Security
-              </h2>
-              <p className="text-xs text-[var(--muted)]">
-                RAGNAROK protects your account with passwordless Email OTP verification, OAuth linking, and CSRF-protected sessions.
-              </p>
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => navigate("/profile")}
-                  className="btn fx-50 !rounded-xl !px-4 !text-xs"
-                >
-                  <span className="btn-label">Manage Sessions in Profile</span>
-                </button>
-                {user && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-500/25 bg-white dark:bg-[#0e0a1b]/95 p-6 space-y-4">
+                <h2 className="text-base font-extrabold flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-amber-500" /> Profile &amp; Leaderboard Privacy
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  Control what other players can see on your public profile and whether you appear in global or game leaderboards.
+                </p>
+                {user ? (
+                  <div className="space-y-3 max-w-lg">
+                    {(
+                      [
+                        {
+                          key: "showAchievements" as const,
+                          label: "Hide Achievements from Others",
+                          desc: "Hides your unlocked achievements and Top 5 showcase on your public profile.",
+                        },
+                        {
+                          key: "showMatchHistory" as const,
+                          label: "Hide Game History from Others",
+                          desc: "Hides your per-game stats and recent match history from other players.",
+                        },
+                        {
+                          key: "showOnLeaderboard" as const,
+                          label: "Hide Me from Leaderboards",
+                          desc: "Removes your profile and rank from all Leaderboards.",
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const isHidden = user[item.key] === false;
+                      return (
+                        <div
+                          key={item.key}
+                          className="flex items-center justify-between gap-4 py-2 border-b border-[var(--border)]/50"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-semibold">{item.label}</div>
+                            <div className="text-[11px] text-[var(--muted)]">{item.desc}</div>
+                          </div>
+                          <SpringSwitch
+                            checked={isHidden}
+                            ariaLabel={item.label}
+                            onChange={async (hide) => {
+                              try {
+                                const res = await apiFetch("/api/profile", {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ [item.key]: !hide }),
+                                });
+                                const d = await res.json();
+                                if (d.ok) {
+                                  await refreshAuth();
+                                  showToast("Privacy setting updated.", "success");
+                                } else {
+                                  showToast(d.error || "Unable to update privacy setting.", "error");
+                                }
+                              } catch {
+                                showToast("Unable to update privacy setting.", "error");
+                              }
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-[var(--border)] p-4 text-xs text-[var(--muted)] flex items-center justify-between gap-3">
+                    <span>Sign in to manage profile &amp; leaderboard privacy settings.</span>
+                    <button
+                      type="button"
+                      onClick={openLoginModal}
+                      className="btn fx-50 !min-h-[34px] !px-3 !rounded-xl !text-xs shrink-0"
+                    >
+                      <span className="btn-label">Sign In</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-violet-200 dark:border-violet-500/25 bg-white dark:bg-[#0e0a1b]/95 p-6 space-y-4">
+                <h2 className="text-base font-extrabold flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-violet-400" /> Account Security
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  RAGNAROK protects your account with passwordless Email OTP verification, OAuth linking, and CSRF-protected sessions.
+                </p>
+                <div className="flex flex-wrap gap-2.5">
                   <button
                     type="button"
-                    onClick={async () => {
-                      await apiFetch("/api/auth/logout-all", { method: "POST" });
-                      await logout();
-                      showToast("Signed out of all devices.", "info");
-                    }}
-                    className="btn fx-13 !rounded-xl !px-4 !text-xs !border-rose-500/40 !text-rose-500"
+                    onClick={() => navigate("/profile")}
+                    className="btn fx-50 !rounded-xl !px-4 !text-xs"
                   >
-                    <span className="btn-label">Sign Out All Devices</span>
+                    <span className="btn-label">Manage Sessions in Profile</span>
                   </button>
-                )}
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiFetch("/api/auth/logout-all", { method: "POST" });
+                        await logout();
+                        showToast("Signed out of all devices.", "info");
+                      }}
+                      className="btn fx-13 !rounded-xl !px-4 !text-xs !border-rose-500/40 !text-rose-500"
+                    >
+                      <span className="btn-label">Sign Out All Devices</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

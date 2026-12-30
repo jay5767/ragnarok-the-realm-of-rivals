@@ -11,6 +11,9 @@ export interface AuthUser {
     google: boolean;
     github: boolean;
   };
+  showAchievements?: boolean;
+  showMatchHistory?: boolean;
+  showOnLeaderboard?: boolean;
   createdAt: string;
 }
 

@@ -74,6 +74,9 @@ function mapUser(r: Record<string, unknown>): UserRecord {
     googleSub: r.google_sub ? String(r.google_sub) : null,
     githubId: r.github_id ? String(r.github_id) : null,
     isDisabled: Boolean(r.is_disabled),
+    showAchievements: r.show_achievements !== false,
+    showMatchHistory: r.show_match_history !== false,
+    showOnLeaderboard: r.show_on_leaderboard !== false,
     createdAt: new Date(String(r.created_at)).toISOString(),
     lastSeenAt: new Date(String(r.last_seen_at)).toISOString(),
   };
@@ -199,15 +202,15 @@ export class PgDataStore implements IDataStore {
 
   async updateUser(
     id: string,
-    patch: Partial<Pick<UserRecord, "email" | "displayName" | "avatarKey" | "googleSub" | "githubId" | "isDisabled" | "lastSeenAt">>
+    patch: Partial<Pick<UserRecord, "email" | "displayName" | "avatarKey" | "googleSub" | "githubId" | "isDisabled" | "showAchievements" | "showMatchHistory" | "showOnLeaderboard" | "lastSeenAt">>
   ): Promise<UserRecord | null> {
     const current = await this.getUserById(id);
     if (!current) return null;
     const merged = { ...current, ...patch };
     const res = await this.pool.query(
-      `UPDATE users SET email=$2, display_name=$3, avatar_key=$4, google_sub=$5, github_id=$6, is_disabled=$7, last_seen_at=$8
+      `UPDATE users SET email=$2, display_name=$3, avatar_key=$4, google_sub=$5, github_id=$6, is_disabled=$7, last_seen_at=$8, show_achievements=$9, show_match_history=$10, show_on_leaderboard=$11
        WHERE id=$1 RETURNING *`,
-      [id, merged.email, merged.displayName, merged.avatarKey, merged.googleSub, merged.githubId, merged.isDisabled, merged.lastSeenAt]
+      [id, merged.email, merged.displayName, merged.avatarKey, merged.googleSub, merged.githubId, merged.isDisabled, merged.lastSeenAt, merged.showAchievements, merged.showMatchHistory, merged.showOnLeaderboard]
     );
     return res.rows[0] ? mapUser(res.rows[0]) : null;
   }
@@ -2635,6 +2638,7 @@ export class PgDataStore implements IDataStore {
         JOIN users u ON u.id = mp.user_id
         WHERE mp.user_id IS NOT NULL
           AND u.is_disabled = FALSE
+          AND u.show_on_leaderboard = TRUE
           ${gameClause}
           ${periodClause}
         GROUP BY u.id, u.player_id, u.display_name, u.avatar_key

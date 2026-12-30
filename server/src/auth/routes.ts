@@ -48,6 +48,9 @@ const profileUpdateSchema = z
       .regex(/^[a-zA-Z0-9 ]+$/)
       .optional(),
     avatarKey: z.string().trim().max(1_400_000).optional(),
+    showAchievements: z.boolean().optional(),
+    showMatchHistory: z.boolean().optional(),
+    showOnLeaderboard: z.boolean().optional(),
   })
   .strict();
 
@@ -154,6 +157,9 @@ function publicUserDto(user: UserRecord) {
       google: Boolean(user.googleSub),
       github: Boolean(user.githubId),
     },
+    showAchievements: user.showAchievements,
+    showMatchHistory: user.showMatchHistory,
+    showOnLeaderboard: user.showOnLeaderboard,
     createdAt: user.createdAt,
   };
 }
@@ -564,8 +570,13 @@ export function createAuthRouter(deps: {
       res.status(400).json({ ok: false, error: "Invalid profile data." });
       return;
     }
-    const patch: Partial<Pick<UserRecord, "displayName" | "avatarKey">> = {};
+    const patch: Partial<
+      Pick<UserRecord, "displayName" | "avatarKey" | "showAchievements" | "showMatchHistory" | "showOnLeaderboard">
+    > = {};
     if (parsed.data.displayName) patch.displayName = parsed.data.displayName;
+    if (typeof parsed.data.showAchievements === "boolean") patch.showAchievements = parsed.data.showAchievements;
+    if (typeof parsed.data.showMatchHistory === "boolean") patch.showMatchHistory = parsed.data.showMatchHistory;
+    if (typeof parsed.data.showOnLeaderboard === "boolean") patch.showOnLeaderboard = parsed.data.showOnLeaderboard;
     if (parsed.data.avatarKey) {
       const av = parsed.data.avatarKey;
       const isBuiltin = BUILTIN_PIXEL_AVATARS.includes(av) || AVATAR_CATALOG.some((a) => a.id === av);

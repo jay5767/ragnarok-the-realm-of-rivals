@@ -7,6 +7,9 @@ export interface UserRecord {
   googleSub: string | null;
   githubId: string | null;
   isDisabled: boolean;
+  showAchievements: boolean;
+  showMatchHistory: boolean;
+  showOnLeaderboard: boolean;
   createdAt: string;
   lastSeenAt: string;
 }
@@ -457,7 +460,7 @@ export interface IDataStore {
     googleSub?: string | null;
     githubId?: string | null;
   }): Promise<UserRecord>;
-  updateUser(id: string, patch: Partial<Pick<UserRecord, "email" | "displayName" | "avatarKey" | "googleSub" | "githubId" | "isDisabled" | "lastSeenAt">>): Promise<UserRecord | null>;
+  updateUser(id: string, patch: Partial<Pick<UserRecord, "email" | "displayName" | "avatarKey" | "googleSub" | "githubId" | "isDisabled" | "showAchievements" | "showMatchHistory" | "showOnLeaderboard" | "lastSeenAt">>): Promise<UserRecord | null>;
   deleteUserAccount(id: string): Promise<void>;
 
   createSession(userId: string, tokenHash: string, expiresAt: string): Promise<SessionRecord>;

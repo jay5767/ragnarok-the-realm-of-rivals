@@ -12,6 +12,67 @@ const querySchema = z.object({
   search: z.string().max(64).optional(),
 });
 
+async function computeUserAchievements(store: IDataStore, userId: string | null) {
+  const matches = userId ? await store.listMatches(userId) : [];
+  const friends = userId ? await store.listFriends(userId) : [];
+  const groups = userId ? await store.listGroupsForUser(userId) : [];
+
+  let totalMatches = 0;
+  let totalWins = 0;
+  let multiplayerWins = 0;
+  let currentWinStreak = 0;
+  let bestWinStreak = 0;
+  let runningStreak = 0;
+  const distinctGames = new Set<string>();
+  const distinctPlayDays = new Set<string>();
+  const winsByGame = new Map<string, number>();
+
+  const sortedMatches = [...matches].sort(
+    (a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt)
+  );
+  const winDates: string[] = [];
+  const matchDates: string[] = [];
+
+  for (const m of sortedMatches) {
+    const self = m.players.find((p) => p.userId === userId);
+    if (!self) continue;
+    totalMatches += 1;
+    matchDates.push(m.endedAt);
+    distinctGames.add(m.gameType);
+    distinctPlayDays.add(m.endedAt.slice(0, 10));
+    const isMulti = m.players.length >= 2;
+    if (self.result === "win") {
+      totalWins += 1;
+      winDates.push(m.endedAt);
+      if (isMulti) multiplayerWins += 1;
+      winsByGame.set(m.gameType, (winsByGame.get(m.gameType) ?? 0) + 1);
+      runningStreak += 1;
+      if (runningStreak > bestWinStreak) bestWinStreak = runningStreak;
+    } else {
+      runningStreak = 0;
+    }
+  }
+  currentWinStreak = runningStreak;
+
+  const friendCount = friends.length;
+  const groupCount = groups.length;
+
+  return {
+    totalMatches,
+    totalWins,
+    multiplayerWins,
+    currentWinStreak,
+    bestWinStreak,
+    distinctGames,
+    distinctPlayDays,
+    winsByGame,
+    winDates,
+    matchDates,
+    friendCount,
+    groupCount,
+  };
+}
+
 export function createLeaderboardRouter(opts: {
   store: IDataStore;
   getConfig: () => AuthConfig;
@@ -52,12 +113,82 @@ export function createLeaderboardRouter(opts: {
       res.status(400).json({ ok: false, error: "Invalid player ID." });
       return;
     }
-    const profile = await store.getPublicPlayerProfile(userId);
-    if (!profile) {
+    const [profile, targetUser] = await Promise.all([
+      store.getPublicPlayerProfile(userId),
+      store.getUserById(userId),
+    ]);
+    if (!profile || !targetUser) {
       res.status(404).json({ ok: false, error: "Player profile not found." });
       return;
     }
-    res.json({ ok: true, ...profile });
+
+    let viewerUserId: string | null = null;
+    try {
+      const viewer = await resolveUserFromRequest(req, store, getConfig());
+      viewerUserId = viewer?.id ?? null;
+    } catch {
+      viewerUserId = null;
+    }
+    const isSelf = viewerUserId === userId;
+
+    const achievementsHidden = !isSelf && targetUser.showAchievements === false;
+    const matchHistoryHidden = !isSelf && targetUser.showMatchHistory === false;
+    const leaderboardHidden = !isSelf && targetUser.showOnLeaderboard === false;
+
+    let topAchievements: Array<{
+      id: string;
+      title: string;
+      description: string;
+      category: string;
+      accent: string;
+      xp: number;
+      unlockedAt: string | null;
+    }> = [];
+    let level = 1;
+    let unlockedCount = 0;
+    let totalCount = 0;
+
+    if (!achievementsHidden) {
+      const ach = await buildAchievementCatalog(store, userId);
+      level = ach.level;
+      unlockedCount = ach.unlockedCount;
+      totalCount = ach.totalCount;
+      topAchievements = ach.achievements
+        .filter((a) => a.unlocked)
+        .sort((a, b) => {
+          if (b.xp !== a.xp) return b.xp - a.xp;
+          if (Number(b.featured) !== Number(a.featured)) return Number(b.featured) - Number(a.featured);
+          return (b.unlockedAt ? Date.parse(b.unlockedAt) : 0) - (a.unlockedAt ? Date.parse(a.unlockedAt) : 0);
+        })
+        .slice(0, 5)
+        .map(({ id, title, description, category, accent, xp, unlockedAt }) => ({
+          id,
+          title,
+          description,
+          category,
+          accent,
+          xp,
+          unlockedAt,
+        }));
+    }
+
+    res.json({
+      ok: true,
+      ...profile,
+      totals: {
+        ...profile.totals,
+        globalRank: leaderboardHidden ? null : profile.totals.globalRank,
+      },
+      gameStats: matchHistoryHidden ? [] : profile.gameStats,
+      recentMatches: matchHistoryHidden ? [] : profile.recentMatches,
+      topAchievements,
+      achievementSummary: { level, unlockedCount, totalCount },
+      privacy: {
+        achievementsHidden,
+        matchHistoryHidden,
+        leaderboardHidden,
+      },
+    });
   });
 
   router.get("/api/achievements", async (req: Request, res: Response) => {
@@ -68,51 +199,28 @@ export function createLeaderboardRouter(opts: {
     } catch {
       userId = null;
     }
+    const result = await buildAchievementCatalog(store, userId);
+    res.json({ ok: true, ...result });
+  });
 
-    const matches = userId ? await store.listMatches(userId) : [];
-    const friends = userId ? await store.listFriends(userId) : [];
-    const groups = userId ? await store.listGroupsForUser(userId) : [];
+  return router;
+}
 
-    let totalMatches = 0;
-    let totalWins = 0;
-    let multiplayerWins = 0;
-    let currentWinStreak = 0;
-    let bestWinStreak = 0;
-    let runningStreak = 0;
-    const distinctGames = new Set<string>();
-    const distinctPlayDays = new Set<string>();
-    const winsByGame = new Map<string, number>();
-
-    // Sort matches oldest -> newest for accurate streak & unlock date calculation
-    const sortedMatches = [...matches].sort(
-      (a, b) => Date.parse(a.endedAt) - Date.parse(b.endedAt)
-    );
-    const winDates: string[] = [];
-    const matchDates: string[] = [];
-
-    for (const m of sortedMatches) {
-      const self = m.players.find((p) => p.userId === userId);
-      if (!self) continue;
-      totalMatches += 1;
-      matchDates.push(m.endedAt);
-      distinctGames.add(m.gameType);
-      distinctPlayDays.add(m.endedAt.slice(0, 10));
-      const isMulti = m.players.length >= 2;
-      if (self.result === "win") {
-        totalWins += 1;
-        winDates.push(m.endedAt);
-        if (isMulti) multiplayerWins += 1;
-        winsByGame.set(m.gameType, (winsByGame.get(m.gameType) ?? 0) + 1);
-        runningStreak += 1;
-        if (runningStreak > bestWinStreak) bestWinStreak = runningStreak;
-      } else {
-        runningStreak = 0;
-      }
-    }
-    currentWinStreak = runningStreak;
-
-    const friendCount = friends.length;
-    const groupCount = groups.length;
+async function buildAchievementCatalog(store: IDataStore, userId: string | null) {
+  const {
+    totalMatches,
+    totalWins,
+    multiplayerWins,
+    currentWinStreak,
+    bestWinStreak,
+    distinctGames,
+    distinctPlayDays,
+    winsByGame,
+    winDates,
+    matchDates,
+    friendCount,
+    groupCount,
+  } = await computeUserAchievements(store, userId);
 
     const catalog = [
       {
@@ -313,8 +421,7 @@ export function createLeaderboardRouter(opts: {
       .sort((a, b) => Date.parse(b.unlockedAt!) - Date.parse(a.unlockedAt!))
       .slice(0, 6);
 
-    res.json({
-      ok: true,
+    return {
       level,
       currentXp,
       nextLevelXp,
@@ -322,8 +429,5 @@ export function createLeaderboardRouter(opts: {
       totalCount: catalog.length,
       achievements: catalog,
       recentlyUnlocked,
-    });
-  });
-
-  return router;
+    };
 }

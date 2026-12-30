@@ -231,6 +231,9 @@ export class MemoryDataStore implements IDataStore {
       googleSub: input.googleSub ?? null,
       githubId: input.githubId ?? null,
       isDisabled: false,
+      showAchievements: true,
+      showMatchHistory: true,
+      showOnLeaderboard: true,
       createdAt: now,
       lastSeenAt: now,
     };
@@ -240,7 +243,7 @@ export class MemoryDataStore implements IDataStore {
 
   async updateUser(
     id: string,
-    patch: Partial<Pick<UserRecord, "email" | "displayName" | "avatarKey" | "googleSub" | "githubId" | "isDisabled" | "lastSeenAt">>
+    patch: Partial<Pick<UserRecord, "email" | "displayName" | "avatarKey" | "googleSub" | "githubId" | "isDisabled" | "showAchievements" | "showMatchHistory" | "showOnLeaderboard" | "lastSeenAt">>
   ): Promise<UserRecord | null> {
     const u = this.users.get(id);
     if (!u) return null;
@@ -2106,7 +2109,7 @@ export class MemoryDataStore implements IDataStore {
       for (const mp of m.players) {
         if (!mp.userId) continue;
         const user = this.users.get(mp.userId);
-        if (!user || user.isDisabled) continue;
+        if (!user || user.isDisabled || user.showOnLeaderboard === false) continue;
         const cur = byUser.get(user.id) ?? {
           user,
           gamesPlayed: 0,
