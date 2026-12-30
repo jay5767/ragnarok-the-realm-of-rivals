@@ -35,19 +35,6 @@ import {
   type GameMeta,
 } from "@ctp/shared";
 import {
-  BusinessCitiesCardArt,
-  DotsBoxesCardArt,
-  EmojiDecoderCardArt,
-  FlagFrenzyCardArt,
-  GuessLogoCardArt,
-  HigherLowerCardArt,
-  ImposterCardArt,
-  SpotDifferenceCardArt,
-  StopwatchCardArt,
-  TriviaCardArt,
-  WordChainCardArt,
-} from "../components/GameArtwork";
-import {
   LOCKED_GAME_IDS,
   isSecretGamesUnlocked,
   lockSecretGames,
@@ -60,9 +47,9 @@ import {
   useSocket,
 } from "../context/SocketContext";
 
-const DEFAULT_ENABLED_GAMES = PLANNED_GAME_CATALOG.filter((g) =>
-  FEATURE_FLAGS.enabledGameIds.includes(g.id)
-);
+const DEFAULT_ENABLED_GAMES = FEATURE_FLAGS.enabledGameIds
+  .map((id) => PLANNED_GAME_CATALOG.find((g) => g.id === id))
+  .filter((g): g is GameMeta => Boolean(g));
 
 type HomeFilterTab = "all" | "social" | "board" | "quiz" | "solo";
 
@@ -165,6 +152,130 @@ const CARD_STYLES: Record<string, { borderHover: string; badge: string; tag: str
     tag: "World Atlas",
   },
 };
+
+const GAME_THUMBNAIL_ART: Record<string, { src: string; badge: string; badgeClass: string }> = {
+  imposter: {
+    src: "/images/games/imposter.jpg",
+    badge: "DEDUCTION",
+    badgeClass: "bg-indigo-500/90 text-white",
+  },
+  "word-chain": {
+    src: "/images/games/word-chain.jpg",
+    badge: "WORD CHAIN",
+    badgeClass: "bg-emerald-500/90 text-[#052e16]",
+  },
+  "atlas-drop": {
+    src: "/images/games/atlas-drop.jpg",
+    badge: "360° LIVE",
+    badgeClass: "bg-[#ffd700] text-[#112b18]",
+  },
+  stopwatch: {
+    src: "/images/games/stopwatch.jpg",
+    badge: "PRECISION",
+    badgeClass: "bg-sky-400/95 text-[#082f49]",
+  },
+  "business-cities": {
+    src: "/images/games/business-cities.jpg",
+    badge: "TYCOON",
+    badgeClass: "bg-amber-400/95 text-[#1c1917]",
+  },
+  "trivia-blitz": {
+    src: "/images/games/trivia-blitz.jpg",
+    badge: "QUIZ BLITZ",
+    badgeClass: "bg-violet-500/90 text-white",
+  },
+  "guess-the-logo": {
+    src: "/images/games/guess-the-logo.jpg",
+    badge: "OPTICAL",
+    badgeClass: "bg-amber-400/95 text-[#1c1917]",
+  },
+  "emoji-decoder": {
+    src: "/images/games/emoji-decoder.jpg",
+    badge: "EMOJI",
+    badgeClass: "bg-fuchsia-500/90 text-white",
+  },
+  "flag-frenzy": {
+    src: "/images/games/flag-frenzy.jpg",
+    badge: "FLAGS",
+    badgeClass: "bg-teal-400/95 text-[#042f2e]",
+  },
+  "spot-the-difference": {
+    src: "/images/games/spot-the-difference.jpg",
+    badge: "DETECTIVE",
+    badgeClass: "bg-rose-500/90 text-white",
+  },
+  "higher-or-lower": {
+    src: "/images/games/higher-or-lower.jpg",
+    badge: "TRENDS",
+    badgeClass: "bg-orange-400/95 text-[#1c1917]",
+  },
+  "dots-and-boxes": {
+    src: "/images/games/dots-and-boxes.jpg",
+    badge: "TACTICAL",
+    badgeClass: "bg-cyan-400/95 text-[#083344]",
+  },
+  football: {
+    src: "/images/games/football.jpg",
+    badge: "STADIUM",
+    badgeClass: "bg-blue-500/95 text-white",
+  },
+};
+
+function CarromStudioArtwork() {
+  return (
+    <div className="relative w-full h-32 rounded-xl overflow-hidden border border-amber-500/35 bg-[#120b07]">
+      <svg
+        viewBox="0 0 320 144"
+        className="w-full h-full transition-transform duration-300 group-hover:scale-105"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="carromLamp" cx="50%" cy="42%" r="65%">
+            <stop offset="0%" stopColor="#fde68a" stopOpacity="0.34" />
+            <stop offset="55%" stopColor="#92400e" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#090604" stopOpacity="0.95" />
+          </radialGradient>
+          <linearGradient id="carromDeck" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#e8c38e" />
+            <stop offset="55%" stopColor="#cfa065" />
+            <stop offset="100%" stopColor="#9c6a36" />
+          </linearGradient>
+          <linearGradient id="carromFrame" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#4a2210" />
+            <stop offset="100%" stopColor="#1e0c05" />
+          </linearGradient>
+        </defs>
+        <rect width="320" height="144" fill="#0b0705" />
+        <g transform="translate(160, 72) rotate(-14) skewX(18) scale(1.15, 0.72)">
+          <rect x="-92" y="-92" width="184" height="184" rx="14" fill="url(#carromFrame)" stroke="#d97706" strokeOpacity="0.55" strokeWidth="2.5" />
+          <rect x="-74" y="-74" width="148" height="148" rx="6" fill="url(#carromDeck)" />
+          <circle cx="-63" cy="-63" r="8" fill="#0b0a09" stroke="#92400e" strokeWidth="1.5" />
+          <circle cx="63" cy="-63" r="8" fill="#0b0a09" stroke="#92400e" strokeWidth="1.5" />
+          <circle cx="-63" cy="63" r="8" fill="#0b0a09" stroke="#92400e" strokeWidth="1.5" />
+          <circle cx="63" cy="63" r="8" fill="#0b0a09" stroke="#92400e" strokeWidth="1.5" />
+          <circle cx="0" cy="0" r="24" fill="none" stroke="#7c2d12" strokeWidth="1.6" strokeOpacity="0.65" />
+          <circle cx="0" cy="0" r="9" fill="#991b1b" fillOpacity="0.22" stroke="#7c2d12" strokeWidth="1.2" />
+          <line x1="-44" y1="54" x2="44" y2="54" stroke="#7c2d12" strokeWidth="1.4" strokeOpacity="0.7" />
+          <circle cx="-44" cy="54" r="3.5" fill="#dc2626" />
+          <circle cx="44" cy="54" r="3.5" fill="#dc2626" />
+          {/* Coins + Queen + Brass Striker */}
+          <circle cx="0" cy="-1" r="6.8" fill="#dc2626" stroke="#7f1d1d" strokeWidth="1.6" />
+          <circle cx="-11" cy="-7" r="6.2" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.3" />
+          <circle cx="11" cy="-6" r="6.2" fill="#1e293b" stroke="#090d16" strokeWidth="1.3" />
+          <circle cx="-8" cy="10" r="6.2" fill="#1e293b" stroke="#090d16" strokeWidth="1.3" />
+          <circle cx="10" cy="9" r="6.2" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1.3" />
+          <circle cx="-24" cy="36" r="8.5" fill="#fbbf24" stroke="#78350f" strokeWidth="2" />
+          <circle cx="-24" cy="36" r="4" fill="#fef3c7" fillOpacity="0.75" />
+        </g>
+        <rect width="320" height="144" fill="url(#carromLamp)" />
+      </svg>
+      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none" />
+      <span className="absolute top-2 left-2 rounded-full bg-amber-400/95 text-[#1c1917] px-2 py-0.5 text-[10px] font-extrabold tracking-wide shadow">
+        STRIKE
+      </span>
+    </div>
+  );
+}
 
 interface PublicRoomSummary {
   code: string;
@@ -709,69 +820,24 @@ export function HomePage() {
                       <Suspense fallback={<div className="w-full h-32 rounded-xl border border-[var(--border)] bg-[var(--surface)]" />}>
                         <GameMiniPreview gameId={game.id} />
                       </Suspense>
-                    ) : game.id === "imposter" ? (
-                      <ImposterCardArt />
-                    ) : game.id === "word-chain" ? (
-                      <WordChainCardArt />
-                    ) : game.id === "stopwatch" ? (
-                      <StopwatchCardArt />
-                    ) : game.id === "trivia-blitz" ? (
-                      <TriviaCardArt />
-                    ) : game.id === "guess-the-logo" ? (
-                      <GuessLogoCardArt />
-                    ) : game.id === "emoji-decoder" ? (
-                      <EmojiDecoderCardArt />
-                    ) : game.id === "flag-frenzy" ? (
-                      <FlagFrenzyCardArt />
-                    ) : game.id === "spot-the-difference" ? (
-                      <SpotDifferenceCardArt />
-                    ) : game.id === "higher-or-lower" ? (
-                      <HigherLowerCardArt />
-                    ) : game.id === "business-cities" ? (
-                      <BusinessCitiesCardArt />
-                    ) : game.id === "dots-and-boxes" ? (
-                      <DotsBoxesCardArt />
-                    ) : game.id === "football" ? (
-                      <div className="w-full h-32 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center p-3">
-                        <svg viewBox="0 0 220 100" className="w-full h-full" aria-hidden="true">
-                          <rect x="10" y="10" width="200" height="80" rx="6" fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-                          <line x1="110" y1="10" x2="110" y2="90" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-                          <circle cx="110" cy="50" r="16" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-                          <rect x="2" y="32" width="8" height="36" fill="none" stroke="#2563eb" strokeWidth="2" />
-                          <rect x="210" y="32" width="8" height="36" fill="none" stroke="currentColor" strokeOpacity="0.5" strokeWidth="2" />
-                          <circle cx="72" cy="48" r="9" fill="#2563eb" />
-                          <circle cx="148" cy="52" r="9" fill="currentColor" fillOpacity="0.35" />
-                          <circle cx="110" cy="50" r="6" fill="#2563eb" stroke="#ffffff" strokeWidth="1.5" />
-                        </svg>
-                      </div>
-                    ) : game.id === "carrom" ? (
-                      <div className="w-full h-32 rounded-xl border border-[var(--border)] bg-[#0f3d24] flex items-center justify-center p-3">
-                        <svg viewBox="0 0 120 120" className="h-24 w-24" aria-hidden="true">
-                          <rect x="8" y="8" width="104" height="104" rx="10" fill="#c98f4e" stroke="#4a2a14" strokeWidth="8" />
-                          <circle cx="20" cy="20" r="6" fill="#111" stroke="#1f7a46" strokeWidth="2" />
-                          <circle cx="100" cy="20" r="6" fill="#111" stroke="#1f7a46" strokeWidth="2" />
-                          <circle cx="20" cy="100" r="6" fill="#111" stroke="#1f7a46" strokeWidth="2" />
-                          <circle cx="100" cy="100" r="6" fill="#111" stroke="#1f7a46" strokeWidth="2" />
-                          <circle cx="60" cy="60" r="14" fill="none" stroke="#3a1e0a" strokeOpacity="0.4" strokeWidth="1.5" />
-                          <circle cx="60" cy="60" r="4" fill="#d92b3a" />
-                          <circle cx="51" cy="56" r="4" fill="#f4efe0" />
-                          <circle cx="69" cy="56" r="4" fill="#202428" />
-                          <circle cx="60" cy="92" r="5" fill="#f0d47a" stroke="#5a3a12" strokeWidth="1.5" />
-                        </svg>
-                      </div>
-                    ) : game.id === "atlas-drop" ? (
-                      <div className="relative w-full h-32 rounded-xl overflow-hidden border border-[#245734]/60 bg-[#0b1911]">
+                    ) : GAME_THUMBNAIL_ART[game.id] ? (
+                      <div className="relative w-full h-32 rounded-xl overflow-hidden border border-white/15 bg-[#0b1018]">
                         <img
-                          src="/images/games/atlas-drop.jpg"
-                          alt="Atlas Drop thumbnail"
+                          src={GAME_THUMBNAIL_ART[game.id].src}
+                          alt={`${game.name} thumbnail`}
                           loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-r from-[#144119]/65 via-transparent to-transparent pointer-events-none" />
-                        <span className="absolute top-2 left-2 rounded-full bg-[#ffd700] text-[#112b18] px-2 py-0.5 text-[10px] font-extrabold tracking-wide shadow">
-                          360° LIVE
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent pointer-events-none" />
+                        <span
+                          className={`absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wide shadow ${GAME_THUMBNAIL_ART[game.id].badgeClass}`}
+                        >
+                          {GAME_THUMBNAIL_ART[game.id].badge}
                         </span>
                       </div>
+                    ) : game.id === "carrom" ? (
+                      <CarromStudioArtwork />
                     ) : (
                       <div className="w-full h-32 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center">
                         <Gamepad2 className="w-8 h-8 text-[var(--muted)]" />

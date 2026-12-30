@@ -18,18 +18,18 @@ import { registerClientGame } from "./GameRegistry";
 export function registerAllClientGames(): void {
   registerClientGame(imposterClientModule);
   registerClientGame(wordChainClientModule);
+  registerClientGame(atlasDropClientModule);
   registerClientGame(stopwatchClientModule);
+  registerClientGame(businessClientModule);
   registerClientGame(triviaClientModule);
   registerClientGame(logoClientModule);
   registerClientGame(emojiClientModule);
   registerClientGame(flagClientModule);
   registerClientGame(spotClientModule);
   registerClientGame(higherLowerClientModule);
-  registerClientGame(businessClientModule);
   registerClientGame(dotsBoxesClientModule);
-  registerClientGame(footballClientModule);
   registerClientGame(carromClientModule);
-  registerClientGame(atlasDropClientModule);
+  registerClientGame(footballClientModule);
 }
 
 export * from "./GameRegistry";

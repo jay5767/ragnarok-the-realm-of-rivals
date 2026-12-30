@@ -19,18 +19,18 @@ export const FEATURE_FLAGS = {
   enabledGameIds: [
     "imposter",
     "word-chain",
+    "atlas-drop",
     "stopwatch",
+    "business-cities",
     "trivia-blitz",
     "guess-the-logo",
     "emoji-decoder",
     "flag-frenzy",
     "spot-the-difference",
     "higher-or-lower",
-    "business-cities",
     "dots-and-boxes",
-    "football",
     "carrom",
-    "atlas-drop",
+    "football",
   ] as readonly string[],
 } as const;
 

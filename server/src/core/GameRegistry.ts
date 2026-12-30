@@ -33,9 +33,11 @@ export interface ServerGameModule<TState = unknown, TSettings = Record<string, u
 
 export class GameRegistry {
   private readonly modules = new Map<string, ServerGameModule<any, any>>();
+  private readonly enabledOrder: readonly string[];
   private readonly enabledIds: Set<string>;
 
   constructor(enabledIds: readonly string[] = FEATURE_FLAGS.enabledGameIds) {
+    this.enabledOrder = enabledIds;
     this.enabledIds = new Set(enabledIds);
   }
 
@@ -55,7 +57,7 @@ export class GameRegistry {
     return this.enabledIds.has(gameId) && this.modules.has(gameId);
   }
 
-  /** Returns enabled games in catalog, overridden with live registered metadata. */
+  /** Returns enabled games ordered strictly by enabledIds / catalog precedence. */
   listCatalog(): GameMeta[] {
     const byId = new Map<string, GameMeta>();
     for (const planned of PLANNED_GAME_CATALOG) {
@@ -68,6 +70,17 @@ export class GameRegistry {
         byId.set(id, { ...mod.meta, implemented: true });
       }
     }
-    return Array.from(byId.values());
+    const ordered: GameMeta[] = [];
+    for (const id of this.enabledOrder) {
+      const item = byId.get(id);
+      if (item) {
+        ordered.push(item);
+        byId.delete(id);
+      }
+    }
+    for (const rem of byId.values()) {
+      ordered.push(rem);
+    }
+    return ordered;
   }
 }

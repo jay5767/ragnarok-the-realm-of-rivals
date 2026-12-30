@@ -20,9 +20,9 @@ import {
   unlockSecretGames,
 } from "../utils/secretGames";
 
-const DEFAULT_ENABLED_GAMES = PLANNED_GAME_CATALOG.filter((g) =>
-  FEATURE_FLAGS.enabledGameIds.includes(g.id)
-);
+const DEFAULT_ENABLED_GAMES = FEATURE_FLAGS.enabledGameIds
+  .map((id) => PLANNED_GAME_CATALOG.find((g) => g.id === id))
+  .filter((g): g is GameMeta => Boolean(g));
 
 export function CreateRoomPage() {
   const [searchParams] = useSearchParams();

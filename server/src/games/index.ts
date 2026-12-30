@@ -18,16 +18,16 @@ import { atlasDropServerModule } from "./atlasdrop/index.js";
 export function registerAllServerGames(registry: GameRegistry): void {
   registry.register(imposterServerModule);
   registry.register(wordChainServerModule);
+  registry.register(atlasDropServerModule);
   registry.register(stopwatchServerModule);
+  registry.register(businessServerModule);
   registry.register(triviaServerModule);
   registry.register(logoServerModule);
   registry.register(emojiServerModule);
   registry.register(flagServerModule);
   registry.register(spotServerModule);
   registry.register(higherLowerServerModule);
-  registry.register(businessServerModule);
   registry.register(dotsBoxesServerModule);
-  registry.register(footballServerModule);
   registry.register(carromServerModule);
-  registry.register(atlasDropServerModule);
+  registry.register(footballServerModule);
 }
