@@ -10,9 +10,20 @@ import { ATLAS_LOCATIONS, type AtlasLocation } from "./locations.js";
 
 export type AtlasDropMode = "points" | "hp_duel";
 export type AtlasDropPhase = "GUESSING" | "ROUND_REVEAL";
+export type AtlasRegion =
+  | "world"
+  | "europe"
+  | "asia"
+  | "north_america"
+  | "south_america"
+  | "africa"
+  | "oceania";
+export type AtlasMoveMode = "moving" | "no_move" | "nmpz";
 
 export interface AtlasDropSettings {
   mode: AtlasDropMode;
+  region: AtlasRegion;
+  moveMode: AtlasMoveMode;
   rounds: number;
   timePerRound: number;
   difficulty: "easy" | "medium" | "hard" | "mixed";
@@ -62,16 +73,20 @@ export interface AtlasDropState {
 
 export const atlasDropSettingsSchema = z.object({
   mode: z.enum(["points", "hp_duel"]),
+  region: z.enum(["world", "europe", "asia", "north_america", "south_america", "africa", "oceania"]),
+  moveMode: z.enum(["moving", "no_move", "nmpz"]),
   rounds: z.coerce.number().int().min(3).max(10),
-  timePerRound: z.coerce.number().int().min(15).max(60),
+  timePerRound: z.coerce.number().int().min(15).max(180),
   difficulty: z.enum(["easy", "medium", "hard", "mixed"]),
   allowHint: z.boolean(),
 });
 
 const DEFAULT_SETTINGS: AtlasDropSettings = {
   mode: "points",
+  region: "world",
+  moveMode: "moving",
   rounds: 5,
-  timePerRound: 35,
+  timePerRound: 60,
   difficulty: "mixed",
   allowHint: true,
 };
@@ -105,6 +120,30 @@ export const ATLAS_DROP_META: GameMeta = {
       ],
     },
     {
+      key: "region",
+      label: "World Region",
+      type: "select",
+      options: [
+        { value: "world", label: "World" },
+        { value: "europe", label: "Europe" },
+        { value: "asia", label: "Asia" },
+        { value: "north_america", label: "North America" },
+        { value: "south_america", label: "South America" },
+        { value: "africa", label: "Africa" },
+        { value: "oceania", label: "Oceania" },
+      ],
+    },
+    {
+      key: "moveMode",
+      label: "Street Movement",
+      type: "select",
+      options: [
+        { value: "moving", label: "Moving" },
+        { value: "no_move", label: "No Move" },
+        { value: "nmpz", label: "NMPZ (Fixed)" },
+      ],
+    },
+    {
       key: "difficulty",
       label: "Difficulty",
       type: "select",
@@ -128,10 +167,10 @@ export const ATLAS_DROP_META: GameMeta = {
       label: "Round Timer",
       type: "select",
       options: [
-        { value: "20", label: "20s" },
         { value: "35", label: "35s" },
-        { value: "45", label: "45s" },
         { value: "60", label: "60s" },
+        { value: "90", label: "90s" },
+        { value: "120", label: "120s" },
       ],
     },
     {
@@ -167,12 +206,49 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-function buildDeck(difficulty: AtlasDropSettings["difficulty"], count: number): AtlasLocation[] {
+const REGION_TO_CONTINENT: Record<AtlasRegion, string | null> = {
+  world: null,
+  europe: "Europe",
+  asia: "Asia",
+  north_america: "North America",
+  south_america: "South America",
+  africa: "Africa",
+  oceania: "Oceania",
+};
+
+function computeHintCircle(target: AtlasLocation, round: number): { lat: number; lng: number; radiusKm: number } {
+  let hash = round * 2654435761;
+  for (let i = 0; i < target.id.length; i++) {
+    hash = (hash * 31 + target.id.charCodeAt(i)) >>> 0;
+  }
+  const angle = ((hash % 360) * Math.PI) / 180;
+  const radiusKm = 920;
+  const offsetKm = 240 + ((hash >>> 8) % 340); // keeps real pin well inside 920km ring, off-center
+  const dLat = (offsetKm * Math.sin(angle)) / 111.32;
+  const cosLat = Math.max(0.25, Math.cos((target.lat * Math.PI) / 180));
+  const dLng = (offsetKm * Math.cos(angle)) / (111.32 * cosLat);
+  const lat = Math.max(-78, Math.min(78, target.lat + dLat));
+  let lng = target.lng + dLng;
+  if (lng > 180) lng -= 360;
+  if (lng < -180) lng += 360;
+  return { lat, lng, radiusKm };
+}
+
+function buildDeck(
+  difficulty: AtlasDropSettings["difficulty"],
+  region: AtlasRegion,
+  count: number
+): AtlasLocation[] {
+  const continent = REGION_TO_CONTINENT[region];
+  const byRegion = continent
+    ? ATLAS_LOCATIONS.filter((l) => l.continent === continent)
+    : ATLAS_LOCATIONS;
+  const regionalPool = byRegion.length > 0 ? byRegion : ATLAS_LOCATIONS;
   const filtered =
     difficulty === "mixed"
-      ? ATLAS_LOCATIONS
-      : ATLAS_LOCATIONS.filter((l) => l.difficulty === difficulty);
-  const pool = filtered.length >= count ? filtered : ATLAS_LOCATIONS;
+      ? regionalPool
+      : regionalPool.filter((l) => l.difficulty === difficulty);
+  const pool = filtered.length >= count ? filtered : regionalPool.length >= count ? regionalPool : ATLAS_LOCATIONS;
   return shuffle(pool).slice(0, count);
 }
 
@@ -333,7 +409,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
   initGame(players, rawSettings, now) {
     const parsed = atlasDropSettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...rawSettings });
     const settings = parsed.success ? parsed.data : DEFAULT_SETTINGS;
-    const deck = buildDeck(settings.difficulty, settings.rounds);
+    const deck = buildDeck(settings.difficulty, settings.region, settings.rounds);
     const scores: Record<string, number> = {};
     const hp: Record<string, number> = {};
     for (const p of players) {
@@ -416,6 +492,51 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       return { state: adv.state, changed: true, finished: adv.finished };
     }
 
+    if (eventType === "configure_round") {
+      if (!player.isHost && state.players.length > 1) {
+        return { state, changed: false, error: "Only the host can change map & mode." };
+      }
+      const raw = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+      const merged = atlasDropSettingsSchema.safeParse({
+        ...state.settings,
+        ...(raw.region !== undefined ? { region: raw.region } : {}),
+        ...(raw.moveMode !== undefined ? { moveMode: raw.moveMode } : {}),
+        ...(raw.timePerRound !== undefined ? { timePerRound: raw.timePerRound } : {}),
+        ...(raw.difficulty !== undefined ? { difficulty: raw.difficulty } : {}),
+      });
+      if (!merged.success) {
+        return { state, changed: false, error: "Invalid map configuration." };
+      }
+      const nextSettings = merged.data;
+      const deck = buildDeck(nextSettings.difficulty, nextSettings.region, nextSettings.rounds);
+      const resetScores: Record<string, number> = {};
+      const resetHp: Record<string, number> = {};
+      for (const pl of state.players) {
+        resetScores[pl.id] = 0;
+        resetHp[pl.id] = 5000;
+      }
+      return {
+        state: {
+          ...state,
+          settings: nextSettings,
+          phase: "GUESSING",
+          round: 1,
+          totalRounds: nextSettings.rounds,
+          deck,
+          currentTarget: deck[0],
+          roundStartedAt: now,
+          roundDeadline: now + nextSettings.timePerRound * 1000,
+          revealDeadline: null,
+          guesses: {},
+          hintUsedIds: [],
+          scores: resetScores,
+          hp: resetHp,
+          lastReveal: null,
+        },
+        changed: true,
+      };
+    }
+
     return { state, changed: false };
   },
 
@@ -436,6 +557,9 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
     const t = state.currentTarget;
     return {
       mode: state.settings.mode,
+      region: state.settings.region,
+      moveMode: state.settings.moveMode,
+      difficulty: state.settings.difficulty,
       phase: state.phase,
       round: state.round,
       totalRounds: state.totalRounds,
@@ -446,6 +570,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       lockedPlayerIds: Object.keys(state.guesses),
       myGuess: state.guesses[playerId] ?? null,
       usedHint,
+      hintCircle: usedHint ? computeHintCircle(t, state.round) : null,
       scores: state.scores,
       hp: state.hp,
       cameraCoords: { lat: t.lat, lng: t.lng },

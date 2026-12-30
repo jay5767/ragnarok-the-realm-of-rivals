@@ -22,7 +22,15 @@ describe("Atlas Drop server module", () => {
     const players = makePlayers(2);
     const state = atlasDropServerModule.initGame(
       players,
-      { mode: "points", rounds: 3, timePerRound: 35, difficulty: "easy", allowHint: true },
+      {
+        mode: "points",
+        region: "world",
+        moveMode: "moving",
+        rounds: 3,
+        timePerRound: 35,
+        difficulty: "easy",
+        allowHint: true,
+      },
       1000
     );
 
@@ -34,16 +42,30 @@ describe("Atlas Drop server module", () => {
     expect(serialized).not.toContain(state.currentTarget.country);
   });
 
-  it("scores geodesic distance accurately, applies hint penalty, and resolves HP Duel damage", () => {
+  it("scores geodesic distance accurately, applies hint penalty, reveals hintCircle, and supports configure_round", () => {
     const players = makePlayers(2);
     let state = atlasDropServerModule.initGame(
       players,
-      { mode: "hp_duel", rounds: 3, timePerRound: 35, difficulty: "easy", allowHint: true },
+      {
+        mode: "hp_duel",
+        region: "world",
+        moveMode: "moving",
+        rounds: 3,
+        timePerRound: 35,
+        difficulty: "easy",
+        allowHint: true,
+      },
       1000
     );
 
     const target = state.currentTarget;
     state = atlasDropServerModule.handleEvent(state, "p2", "reveal_hint", {}, 1100).state;
+    const hintView = atlasDropServerModule.viewFor(state, "p2") as {
+      hintCircle: { lat: number; lng: number; radiusKm: number } | null;
+    };
+    expect(hintView.hintCircle).not.toBeNull();
+    expect(hintView.hintCircle?.radiusKm).toBeGreaterThan(500);
+
     state = atlasDropServerModule.handleEvent(
       state,
       "p1",
@@ -64,5 +86,17 @@ describe("Atlas Drop server module", () => {
     expect(res.state.scores.p1).toBe(5000);
     expect(res.state.hp.p1).toBe(5000);
     expect(res.state.hp.p2).toBeLessThan(5000);
+
+    const switched = atlasDropServerModule.handleEvent(
+      res.state,
+      "p1",
+      "configure_round",
+      { region: "europe", moveMode: "no_move", timePerRound: 90 },
+      1500
+    );
+    expect(switched.changed).toBe(true);
+    expect(switched.state.currentTarget.continent).toBe("Europe");
+    expect(switched.state.settings.moveMode).toBe("no_move");
+    expect(switched.state.settings.timePerRound).toBe(90);
   });
 });

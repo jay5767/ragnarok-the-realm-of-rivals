@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
-import { Camera, ChevronLeft, ChevronRight, Compass, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Compass, Lock, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 
 interface LiveStreetCameraProps {
   lat: number;
   lng: number;
   round: number;
+  moveMode?: "moving" | "no_move" | "nmpz";
+  resetNonce?: number;
   className?: string;
 }
 
@@ -14,15 +16,29 @@ interface ReconPhoto {
 
 const BAKED_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() || "";
 
-export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreetCameraProps) {
+export function LiveStreetCamera({
+  lat,
+  lng,
+  round,
+  moveMode = "moving",
+  resetNonce = 0,
+  className = "",
+}: LiveStreetCameraProps) {
   const [mapsKey, setMapsKey] = useState(BAKED_MAPS_KEY);
   const [photos, setPhotos] = useState<ReconPhoto[]>([]);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [loading, setLoading] = useState(!BAKED_MAPS_KEY);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
   const [zoom, setZoom] = useState(1.12);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [reloadNonce, setReloadNonce] = useState(0);
   const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+
+  useEffect(() => {
+    setIframeLoaded(false);
+    const fallback = window.setTimeout(() => setIframeLoaded(true), 2600);
+    return () => window.clearTimeout(fallback);
+  }, [lat, lng, round, resetNonce, reloadNonce]);
 
   useEffect(() => {
     if (BAKED_MAPS_KEY) return;
@@ -44,7 +60,7 @@ export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreet
     setZoom(1.12);
     setPan({ x: 0, y: 0 });
     setPhotoIdx(0);
-  }, [lat, lng, round]);
+  }, [lat, lng, round, resetNonce]);
 
   useEffect(() => {
     if (mapsKey) return;
@@ -104,37 +120,45 @@ export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreet
   };
 
   if (mapsKey) {
-    const paramOrder = reloadNonce % 2 === 0 ? "fov=100&language=en" : "language=en&fov=100";
+    const combinedNonce = reloadNonce + resetNonce;
+    const paramOrder = combinedNonce % 2 === 0 ? "fov=100&language=en" : "language=en&fov=100";
     const src = `https://www.google.com/maps/embed/v1/streetview?location=${lat},${lng}&key=${encodeURIComponent(
       mapsKey
     )}&${paramOrder}`;
     return (
       <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>
         <iframe
-          key={`${lat}-${lng}-${reloadNonce}`}
+          key={`${lat}-${lng}-${combinedNonce}`}
           title="Atlas Drop 360 Street View Camera"
           src={src}
+          onLoad={() => setIframeLoaded(true)}
           referrerPolicy="no-referrer-when-downgrade"
           allow="accelerometer; gyroscope; autoplay; clipboard-write; encrypted-media; picture-in-picture"
-          className="w-full border-0"
+          className={`w-full border-0 transition-opacity duration-300 ${
+            moveMode === "nmpz" ? "pointer-events-none" : ""
+          } ${iframeLoaded ? "opacity-100" : "opacity-0"}`}
           style={{
             height: "calc(100% + 90px)",
             transform: "translateY(-72px)",
           }}
         />
-        <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-semibold text-white">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>360° Live Street Camera</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setReloadNonce((n) => n + 1)}
-          title="Reload Street View Camera"
-          className="kn-btn-glass absolute top-3 right-3 z-10 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white inline-flex items-center gap-1.5"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Reload Cam</span>
-        </button>
+        {!iframeLoaded && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#09150c]/95 pointer-events-none">
+            <div className="relative flex items-center justify-center">
+              <div className="absolute w-16 h-16 rounded-full border-2 border-[#4ade80]/30 animate-ping" />
+              <Compass className="w-12 h-12 text-[#4ade80] animate-spin" style={{ animationDuration: "2.4s" }} />
+            </div>
+            <span className="text-xs font-bold tracking-wider uppercase text-white/80">
+              Dropping into Street View...
+            </span>
+          </div>
+        )}
+        {moveMode !== "moving" && (
+          <div className="absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-bold text-amber-300 pointer-events-none">
+            <Lock className="w-3 h-3" />
+            <span>{moveMode === "nmpz" ? "NMPZ (Camera Locked)" : "No Move"}</span>
+          </div>
+        )}
       </div>
     );
   }

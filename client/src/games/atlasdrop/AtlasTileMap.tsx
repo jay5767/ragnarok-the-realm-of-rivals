@@ -8,9 +8,11 @@ interface AtlasTileMapProps {
   selectedPin?: { lat: number; lng: number } | null;
   onSelectPin?: (coords: { lat: number; lng: number }) => void;
   targetPin?: { lat: number; lng: number; label: string } | null;
+  hintCircle?: { lat: number; lng: number; radiusKm: number } | null;
   revealPins?: GeoPinMarker[];
   heightClass?: string;
   resizeKey?: string | number | boolean;
+  className?: string;
 }
 
 function makePinIcon(color: string, label?: string, isTarget = false) {
@@ -32,9 +34,11 @@ export function AtlasTileMap({
   selectedPin = null,
   onSelectPin,
   targetPin = null,
+  hintCircle = null,
   revealPins = [],
   heightClass = "h-[160px]",
   resizeKey,
+  className = "",
 }: AtlasTileMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -43,11 +47,13 @@ export function AtlasTileMap({
   onSelectRef.current = onSelectPin;
   const interactiveRef = useRef(interactive);
   interactiveRef.current = interactive;
+  const lastHintKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
 
-    const map = L.map(containerRef.current, {
+    const map = L.map(el, {
       center: [20, 10],
       zoom: 2,
       minZoom: 1,
@@ -70,7 +76,18 @@ export function AtlasTileMap({
       onSelectRef.current({ lat: wrapped.lat, lng: wrapped.lng });
     });
 
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        map.invalidateSize({ animate: false });
+      });
+    });
+    ro.observe(el);
+
     return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -129,18 +146,42 @@ export function AtlasTileMap({
       return;
     }
 
+    if (!hintCircle) {
+      lastHintKeyRef.current = null;
+    } else {
+      const circle = L.circle([hintCircle.lat, hintCircle.lng], {
+        radius: hintCircle.radiusKm * 1000,
+        color: "#2563eb",
+        weight: 2,
+        opacity: 0.85,
+        fillColor: "#3b82f6",
+        fillOpacity: 0.24,
+        interactive: false,
+      }).addTo(group);
+
+      const hintKey = `${hintCircle.lat.toFixed(3)},${hintCircle.lng.toFixed(3)},${hintCircle.radiusKm}`;
+      if (lastHintKeyRef.current !== hintKey) {
+        lastHintKeyRef.current = hintKey;
+        try {
+          map.fitBounds(circle.getBounds(), { padding: [20, 20], maxZoom: 5, animate: true });
+        } catch {
+          // ignore if map size is 0 during mount
+        }
+      }
+    }
+
     if (selectedPin) {
       L.marker([selectedPin.lat, selectedPin.lng], {
         icon: makePinIcon("#ff8a00"),
         interactive: false,
       }).addTo(group);
     }
-  }, [selectedPin, targetPin, revealPins]);
+  }, [selectedPin, targetPin, revealPins, hintCircle]);
 
   return (
     <div
       ref={containerRef}
-      className={`w-full rounded-xl overflow-hidden border border-white/15 bg-[#9ad8ee] ${heightClass}`}
+      className={`w-full rounded-lg overflow-hidden border border-white/15 bg-[#8fd3f4] ${heightClass} ${className}`}
       style={{ cursor: interactive ? "crosshair" : "grab" }}
     />
   );
