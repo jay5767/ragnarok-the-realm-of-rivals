@@ -99,6 +99,7 @@ export function createNotificationsRouter(opts: {
     const rawCat = typeof req.query.category === "string" ? req.query.category.trim() : "all";
     const validCats = new Set<NotificationCategory>(["friends", "messages", "groups", "servers", "voice", "system"]);
     const category = validCats.has(rawCat as NotificationCategory) ? (rawCat as NotificationCategory) : undefined;
+    const unreadOnly = req.query.unreadOnly === "true" || req.query.unreadOnly === "1";
     const before = typeof req.query.before === "string" ? req.query.before : undefined;
     const limit = typeof req.query.limit === "string" ? Number(req.query.limit) : 25;
 
@@ -106,6 +107,7 @@ export function createNotificationsRouter(opts: {
       store.listNotifications({
         userId: user.id,
         category,
+        unreadOnly,
         limit: Number.isFinite(limit) ? limit : 25,
         before,
       }),

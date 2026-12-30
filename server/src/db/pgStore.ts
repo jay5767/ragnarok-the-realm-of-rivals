@@ -2435,6 +2435,7 @@ export class PgDataStore implements IDataStore {
   async listNotifications(opts: {
     userId: string;
     category?: NotificationCategory;
+    unreadOnly?: boolean;
     limit?: number;
     before?: string;
   }): Promise<{ notifications: NotificationRecord[]; hasMore: boolean }> {
@@ -2444,6 +2445,9 @@ export class PgDataStore implements IDataStore {
     if (opts.category) {
       params.push(opts.category);
       where.push(`category = $${params.length}`);
+    }
+    if (opts.unreadOnly) {
+      where.push(`is_read = FALSE`);
     }
     if (opts.before) {
       params.push(opts.before);
@@ -2479,6 +2483,14 @@ export class PgDataStore implements IDataStore {
       [id, userId]
     );
     return (res.rowCount ?? 0) > 0;
+  }
+
+  async markNotificationsReadByLink(userId: string, link: string): Promise<number> {
+    const res = await this.pool.query(
+      `UPDATE notifications SET is_read = TRUE WHERE user_id = $1 AND link = $2 AND is_read = FALSE`,
+      [userId, link]
+    );
+    return res.rowCount ?? 0;
   }
 
   async markAllNotificationsRead(userId: string): Promise<number> {

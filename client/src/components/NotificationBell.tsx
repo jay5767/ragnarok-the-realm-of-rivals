@@ -51,7 +51,7 @@ export function NotificationBell() {
   const loadRecent = useCallback(async () => {
     if (!user) return;
     try {
-      const res = await apiFetch("/api/notifications?limit=8");
+      const res = await apiFetch("/api/notifications?limit=8&unreadOnly=true");
       const data = await res.json();
       if (data.ok) {
         if (Array.isArray(data.notifications)) setRecent(data.notifications);
@@ -81,6 +81,7 @@ export function NotificationBell() {
       },
       onUnread: ({ unreadCount: cnt }) => {
         setUnreadCount(cnt);
+        void loadRecent();
       },
     });
   }, [user, loadRecent, subscribeNotifications, playSound]);
@@ -102,7 +103,7 @@ export function NotificationBell() {
     try {
       await apiFetch("/api/notifications/read-all", { method: "POST" });
       setUnreadCount(0);
-      setRecent((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setRecent([]);
     } catch {
       // ignore
     }
@@ -112,7 +113,7 @@ export function NotificationBell() {
     setOpen(false);
     if (!n.isRead) {
       void apiFetch(`/api/notifications/${encodeURIComponent(n.id)}/read`, { method: "POST" }).catch(() => {});
-      setRecent((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
+      setRecent((prev) => prev.filter((x) => x.id !== n.id));
       setUnreadCount((c) => Math.max(0, c - 1));
     }
     navigate(n.link || "/notifications");

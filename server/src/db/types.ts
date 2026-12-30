@@ -749,11 +749,13 @@ export interface IDataStore {
   listNotifications(opts: {
     userId: string;
     category?: NotificationCategory;
+    unreadOnly?: boolean;
     limit?: number;
     before?: string;
   }): Promise<{ notifications: NotificationRecord[]; hasMore: boolean }>;
   countUnreadNotifications(userId: string): Promise<number>;
   markNotificationRead(id: string, userId: string): Promise<boolean>;
+  markNotificationsReadByLink(userId: string, link: string): Promise<number>;
   markAllNotificationsRead(userId: string): Promise<number>;
   deleteNotification(id: string, userId: string): Promise<boolean>;
   clearReadNotifications(userId: string): Promise<number>;

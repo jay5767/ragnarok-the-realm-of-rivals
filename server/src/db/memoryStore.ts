@@ -1965,12 +1965,14 @@ export class MemoryDataStore implements IDataStore {
   async listNotifications(opts: {
     userId: string;
     category?: NotificationCategory;
+    unreadOnly?: boolean;
     limit?: number;
     before?: string;
   }): Promise<{ notifications: NotificationRecord[]; hasMore: boolean }> {
     const limit = Math.min(Math.max(opts.limit ?? 25, 1), 100);
     let list = Array.from(this.notifications.values()).filter((n) => n.userId === opts.userId);
     if (opts.category) list = list.filter((n) => n.category === opts.category);
+    if (opts.unreadOnly) list = list.filter((n) => !n.isRead);
     if (opts.before) list = list.filter((n) => n.createdAt < opts.before!);
     list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const hasMore = list.length > limit;
@@ -1990,6 +1992,17 @@ export class MemoryDataStore implements IDataStore {
     if (!n || n.userId !== userId) return false;
     n.isRead = true;
     return true;
+  }
+
+  async markNotificationsReadByLink(userId: string, link: string): Promise<number> {
+    let count = 0;
+    for (const n of this.notifications.values()) {
+      if (n.userId === userId && n.link === link && !n.isRead) {
+        n.isRead = true;
+        count += 1;
+      }
+    }
+    return count;
   }
 
   async markAllNotificationsRead(userId: string): Promise<number> {

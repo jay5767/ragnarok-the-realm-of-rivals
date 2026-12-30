@@ -239,6 +239,16 @@ export function createDmRouter(opts: {
     emitToConversation?.(conv.id, "dm:read", { conversationId: conv.id, userId: user.id, readAt });
     emitToUser?.(peerId, "dm:read", { conversationId: conv.id, userId: user.id, readAt });
     emitToUser?.(user.id, "dm:unread", { unreadCount, conversationId: conv.id });
+
+    const markedNotifs = await store.markNotificationsReadByLink(
+      user.id,
+      `/messages/${encodeURIComponent(conv.id)}`
+    );
+    if (markedNotifs > 0) {
+      const notifUnread = await store.countUnreadNotifications(user.id);
+      emitToUser?.(user.id, "notification:unread", { unreadCount: notifUnread });
+    }
+
     return res.json({ ok: true, readAt, unreadCount });
   });
 
