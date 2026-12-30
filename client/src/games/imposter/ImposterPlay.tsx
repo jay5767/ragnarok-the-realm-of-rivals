@@ -161,6 +161,8 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
   const [revealedVotesCount, setRevealedVotesCount] = useState(0);
   const crewWinPlayedRoundRef = useRef<number | null>(null);
   const roleRevealPlayedRef = useRef(false);
+  const roleHoldStartRef = useRef<number>(0);
+  const wasOpenBeforeDownRef = useRef<boolean>(false);
 
   const typingTimerRef = useRef<number | null>(null);
   const self = room.players.find((p) => p.id === room.selfId);
@@ -672,20 +674,34 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
               data-testid="role-hold-to-peek-card"
               onPointerDown={() => {
                 triggerRoleRevealAudio();
-                setTapRevealed(true);
+                roleHoldStartRef.current = Date.now();
+                wasOpenBeforeDownRef.current = tapRevealed;
+                if (!tapRevealed) {
+                  setTapRevealed(true);
+                }
               }}
-              onPointerUp={() => setTapRevealed(false)}
-              onPointerLeave={() => setTapRevealed(false)}
+              onPointerUp={() => {
+                const heldMs = Date.now() - roleHoldStartRef.current;
+                if (wasOpenBeforeDownRef.current) {
+                  setTapRevealed(false);
+                } else if (heldMs >= 280) {
+                  setTapRevealed(false);
+                }
+              }}
+              onPointerLeave={() => {
+                if (Date.now() - roleHoldStartRef.current >= 280) {
+                  setTapRevealed(false);
+                }
+              }}
               onPointerCancel={() => setTapRevealed(false)}
               onKeyDown={(e) => {
                 if (e.key === " " || e.key === "Enter") {
                   e.preventDefault();
                   triggerRoleRevealAudio();
-                  setTapRevealed(true);
+                  setTapRevealed((v) => !v);
                 }
               }}
-              onKeyUp={() => setTapRevealed(false)}
-              aria-label="Hold to peek secret role card"
+              aria-label="Tap or hold to reveal secret role card"
               style={{ perspective: "1200px" }}
               className="w-full block text-center cursor-pointer select-none touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--text)] rounded-2xl"
             >
@@ -726,10 +742,10 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
                       </div>
                     </div>
                     <div className="text-lg font-semibold">
-                      Hold to peek your dossier
+                      Tap or Hold to reveal your dossier
                     </div>
                     <p className="text-xs text-[var(--muted)] max-w-[260px]">
-                      Press and hold to view your secret word. Release to hide immediately.
+                      Tap to toggle open, or press and hold to peek and release to hide.
                     </p>
                   </>
                 ) : view.role === "crew" ? (
@@ -1704,6 +1720,8 @@ function PassThePhoneImposter({
   const [turnIdx, setTurnIdx] = useState(0);
   const [holdingCard, setHoldingCard] = useState(false);
   const [hasPeekedPlayer, setHasPeekedPlayer] = useState(false);
+  const passHoldStartRef = useRef<number>(0);
+  const passWasOpenRef = useRef<boolean>(false);
   const [imposterIndices, setImposterIndices] = useState<number[]>([]);
   const [starterIdx, setStarterIdx] = useState(0);
   const [secsLeft, setSecsLeft] = useState(Math.max(60, view.discussionTimerSec || 180));
@@ -1865,20 +1883,32 @@ function PassThePhoneImposter({
             type="button"
             data-testid="pass-phone-hold-card"
             onPointerDown={() => {
-              setHoldingCard(true);
+              passHoldStartRef.current = Date.now();
+              passWasOpenRef.current = holdingCard;
+              if (!holdingCard) {
+                setHoldingCard(true);
+              }
               setHasPeekedPlayer(true);
             }}
-            onPointerUp={() => setHoldingCard(false)}
-            onPointerLeave={() => setHoldingCard(false)}
+            onPointerUp={() => {
+              const heldMs = Date.now() - passHoldStartRef.current;
+              if (passWasOpenRef.current || heldMs >= 280) {
+                setHoldingCard(false);
+              }
+            }}
+            onPointerLeave={() => {
+              if (Date.now() - passHoldStartRef.current >= 280) {
+                setHoldingCard(false);
+              }
+            }}
             onPointerCancel={() => setHoldingCard(false)}
             onKeyDown={(e) => {
               if (e.key === " " || e.key === "Enter") {
                 e.preventDefault();
-                setHoldingCard(true);
+                setHoldingCard((v) => !v);
                 setHasPeekedPlayer(true);
               }
             }}
-            onKeyUp={() => setHoldingCard(false)}
             className={`w-full rounded-2xl p-7 min-h-[260px] border-2 flex flex-col items-center justify-center gap-3 select-none touch-none cursor-pointer transition ${
               !holdingCard
                 ? "border-indigo-500/45 bg-gradient-to-br from-indigo-500/12 via-violet-500/8 to-slate-500/10"
