@@ -47,7 +47,7 @@ export const stopwatchSettingsSchema = z.object({
   dontGoOverMaxSec: z.coerce.number().int().min(8).max(40),
   relayTargetSec: z.coerce.number().int().min(5).max(60),
   relayCoop: z.boolean(),
-  showLiveCount: z.boolean().default(true),
+  showLiveCount: z.boolean().default(false),
   passThePhone: z.boolean().optional().default(false),
   radialDial: z.boolean().optional().default(false),
 });
@@ -83,7 +83,7 @@ const STOPWATCH_META: GameMeta = {
     dontGoOverMaxSec: 25,
     relayTargetSec: 15,
     relayCoop: false,
-    showLiveCount: true,
+    showLiveCount: false,
     passThePhone: false,
     radialDial: false,
   },
@@ -1460,7 +1460,7 @@ export const stopwatchServerModule: ServerGameModule<StopwatchState, StopwatchSe
       showLiveCount:
         state.settings.mode === "timer_imposter"
           ? false
-          : state.settings.showLiveCount !== false,
+          : Boolean(state.settings.showLiveCount),
       passThePhone: Boolean(state.settings.passThePhone),
       radialDial: Boolean(state.settings.radialDial),
       tolerance: state.settings.tolerance,

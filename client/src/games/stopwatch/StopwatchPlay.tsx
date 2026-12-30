@@ -363,7 +363,7 @@ export default function StopwatchPlay({ room, sendAction }: GamePlayProps) {
             ? "IMPOSTER"
             : formatLedTime(view.targetSec);
 
-  const showLiveCount = view.showLiveCount !== false;
+  const showLiveCount = Boolean(view.showLiveCount);
 
   const isBlindTick =
     (view.phase === "FREE_FORM" && view.freeFormHidden && view.freeFormRunning) ||
