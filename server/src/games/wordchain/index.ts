@@ -7,7 +7,7 @@ import type {
   RoomPlayer,
 } from "@ctp/shared";
 import type { ServerGameModule } from "../../core/GameRegistry.js";
-import { isValidDictionaryWord, pickWeightedLetter } from "./dictionary.js";
+import { getWordChainDictionary, isValidDictionaryWord, pickWeightedLetter } from "./dictionary.js";
 
 export type WordChainMode =
   | "classic"
@@ -39,6 +39,7 @@ export interface WordChainSettings {
   turnsPerRound: number;
   chosenLetter: string;
   bannedLettersCount: number;
+  vsBot?: boolean;
 }
 
 export interface WordHistoryEntry {
@@ -85,6 +86,7 @@ export interface WordChainState {
 
   usedWords: string[];
   history: WordHistoryEntry[];
+  autoJoinQueueIds: string[];
 
   // Per-player overall stats for awards & tiebreaks
   totalLetters: Record<string, number>;
@@ -142,6 +144,7 @@ export const wordChainSettingsSchema = z.object({
   turnsPerRound: z.coerce.number().int().min(1).max(5),
   chosenLetter: z.string().min(1).max(6),
   bannedLettersCount: z.coerce.number().int().min(1).max(4),
+  vsBot: z.boolean().optional().default(false),
 });
 
 const WORD_CHAIN_META: GameMeta = {
@@ -176,8 +179,15 @@ const WORD_CHAIN_META: GameMeta = {
     turnsPerRound: 2,
     chosenLetter: "random",
     bannedLettersCount: 2,
+    vsBot: false,
   },
   settingsSchema: [
+    {
+      key: "vsBot",
+      label: "Practice vs Word Bot",
+      type: "boolean",
+      description: "Play solo or with friends against LexiBot (allows 1 player to start).",
+    },
     {
       key: "mode",
       label: "Mode",
@@ -808,6 +818,95 @@ function advanceTurn(state: WordChainState, now: number): {
   };
 }
 
+function pickBotWord(state: WordChainState): string | null {
+  const dict = getWordChainDictionary();
+  const minLen = computeMinLength(state);
+  const used = new Set(state.usedWords);
+  const reqStart = state.requiredStartLetter?.toLowerCase() ?? null;
+  const reqContain = state.requiredContainLetter?.toLowerCase() ?? null;
+  const banned = state.bannedLetters.map((b) => b.toLowerCase());
+  const candidates: string[] = [];
+
+  for (const w of dict.baseWords) {
+    if (w.length < minLen || w.length > 14) continue;
+    if (reqStart && w[0] !== reqStart) continue;
+    if (reqContain && !w.includes(reqContain)) continue;
+    if (banned.some((b) => w.includes(b))) continue;
+    if (used.has(w)) continue;
+    candidates.push(w);
+    if (candidates.length >= 40) break;
+  }
+
+  if (candidates.length === 0) return null;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function acceptWordForPlayer(
+  state: WordChainState,
+  playerId: string,
+  word: string,
+  now: number
+): { state: WordChainState; finished?: GameResultSummary } {
+  const responseMs = Math.max(0, now - state.turnStartedAt);
+  const player = state.players.find((p) => p.id === playerId);
+  const entry: WordHistoryEntry = {
+    id: `${state.usedWords.length + 1}-${playerId}`,
+    playerId,
+    nickname: player?.nickname ?? "Player",
+    word,
+    round: state.eliminationRound,
+    responseMs,
+  };
+
+  const prevLongest = state.longestWord[playerId] ?? { word: "", len: 0 };
+  const nextLongest =
+    word.length > prevLongest.len ? { word, len: word.length } : prevLongest;
+
+  const nextState: WordChainState = {
+    ...state,
+    cycleTurnsCompleted: state.isEliminationMode ? 0 : state.cycleTurnsCompleted + 1,
+    previousWord: word,
+    usedWords: [...state.usedWords, word],
+    history: [...state.history, entry],
+    livePreviewText: "",
+    totalLetters: {
+      ...state.totalLetters,
+      [playerId]: (state.totalLetters[playerId] ?? 0) + word.length,
+    },
+    longestWord: { ...state.longestWord, [playerId]: nextLongest },
+    validWordsCount: {
+      ...state.validWordsCount,
+      [playerId]: (state.validWordsCount[playerId] ?? 0) + 1,
+    },
+    totalResponseMs: {
+      ...state.totalResponseMs,
+      [playerId]: (state.totalResponseMs[playerId] ?? 0) + responseMs,
+    },
+    roundTurnsTaken: {
+      ...state.roundTurnsTaken,
+      [playerId]: (state.roundTurnsTaken[playerId] ?? 0) + 1,
+    },
+    roundScore: {
+      ...state.roundScore,
+      [playerId]: (state.roundScore[playerId] ?? 0) + word.length,
+    },
+    roundLongest: {
+      ...state.roundLongest,
+      [playerId]: Math.max(state.roundLongest[playerId] ?? 0, word.length),
+    },
+    roundTotalResponseMs: {
+      ...state.roundTotalResponseMs,
+      [playerId]: (state.roundTotalResponseMs[playerId] ?? 0) + responseMs,
+    },
+    roundValidCount: {
+      ...state.roundValidCount,
+      [playerId]: (state.roundValidCount[playerId] ?? 0) + 1,
+    },
+  };
+
+  return advanceTurn(nextState, now);
+}
+
 export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSettings> = {
   meta: WORD_CHAIN_META,
   settingsSchema: wordChainSettingsSchema,
@@ -835,7 +934,27 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
       bannedLettersCount: Number(
         rawSettings.bannedLettersCount ?? this.defaultSettings.bannedLettersCount
       ),
+      vsBot: Boolean(rawSettings.vsBot ?? false),
     };
+
+    const effectivePlayers: RoomPlayer[] =
+      settings.vsBot && !players.some((p) => p.id === "bot-wordsmith")
+        ? [
+            ...players,
+            {
+              id: "bot-wordsmith",
+              nickname: "LexiBot",
+              initials: "LB",
+              avatarId: "knight",
+              isHost: false,
+              ready: true,
+              connected: true,
+              spectator: false,
+              joinedAt: now,
+              disconnectedAt: null,
+            },
+          ]
+        : players;
 
     const isEliminationMode =
       settings.mode === "elimination" || settings.mode === "mixed_elimination";
@@ -847,7 +966,7 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
         : settings.mode;
 
     const mods = setupVariantModifiers(activeVariant, settings);
-    const turnOrder = players.map((p) => p.id);
+    const turnOrder = effectivePlayers.map((p) => p.id);
     for (let i = turnOrder.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [turnOrder[i], turnOrder[j]] = [turnOrder[j], turnOrder[i]];
@@ -857,9 +976,9 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
       activeVariant === "chaos" ? null : turnOrder.length > 1 ? turnOrder[1] : null;
 
     const livesMap = Object.fromEntries(
-      players.map((p) => [p.id, isEliminationMode ? 1 : settings.lives])
+      effectivePlayers.map((p) => [p.id, isEliminationMode ? 1 : settings.lives])
     );
-    const zeroMap = Object.fromEntries(players.map((p) => [p.id, 0]));
+    const zeroMap = Object.fromEntries(effectivePlayers.map((p) => [p.id, 0]));
 
     const reqStart = computeRequiredStartLetter(
       activeVariant,
@@ -886,7 +1005,7 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
 
     return {
       settings,
-      players,
+      players: effectivePlayers,
       aliveIds: [...turnOrder],
       eliminationOrder: [],
       lives: livesMap,
@@ -915,14 +1034,23 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
       livePreviewText: "",
       usedWords: [],
       history: [],
+      autoJoinQueueIds: [],
       totalLetters: { ...zeroMap },
-      longestWord: Object.fromEntries(players.map((p) => [p.id, { word: "", len: 0 }])),
+      longestWord: Object.fromEntries(effectivePlayers.map((p) => [p.id, { word: "", len: 0 }])),
       validWordsCount: { ...zeroMap },
       totalResponseMs: { ...zeroMap },
     };
   },
 
   handleEvent(state, playerId, eventType, payload, now) {
+    if (eventType === "toggle_auto_join") {
+      const exists = state.autoJoinQueueIds.includes(playerId);
+      const autoJoinQueueIds = exists
+        ? state.autoJoinQueueIds.filter((id) => id !== playerId)
+        : [...state.autoJoinQueueIds, playerId];
+      return { state: { ...state, autoJoinQueueIds }, changed: true };
+    }
+
     if (eventType === "typing_preview") {
       if (!state.settings.liveTypingPreview) return { state, changed: false };
       if (playerId !== state.activePlayerId) return { state, changed: false };
@@ -943,65 +1071,7 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
         return { state, changed: false, error: check.reason };
       }
 
-      const word = check.word;
-      const responseMs = Math.max(0, now - state.turnStartedAt);
-      const player = state.players.find((p) => p.id === playerId);
-      const entry: WordHistoryEntry = {
-        id: `${state.usedWords.length + 1}-${playerId}`,
-        playerId,
-        nickname: player?.nickname ?? "Player",
-        word,
-        round: state.eliminationRound,
-        responseMs,
-      };
-
-      const prevLongest = state.longestWord[playerId] ?? { word: "", len: 0 };
-      const nextLongest =
-        word.length > prevLongest.len ? { word, len: word.length } : prevLongest;
-
-      const nextState: WordChainState = {
-        ...state,
-        cycleTurnsCompleted: state.isEliminationMode ? 0 : state.cycleTurnsCompleted + 1,
-        previousWord: word,
-        usedWords: [...state.usedWords, word],
-        history: [...state.history, entry],
-        livePreviewText: "",
-        totalLetters: {
-          ...state.totalLetters,
-          [playerId]: (state.totalLetters[playerId] ?? 0) + word.length,
-        },
-        longestWord: { ...state.longestWord, [playerId]: nextLongest },
-        validWordsCount: {
-          ...state.validWordsCount,
-          [playerId]: (state.validWordsCount[playerId] ?? 0) + 1,
-        },
-        totalResponseMs: {
-          ...state.totalResponseMs,
-          [playerId]: (state.totalResponseMs[playerId] ?? 0) + responseMs,
-        },
-        roundTurnsTaken: {
-          ...state.roundTurnsTaken,
-          [playerId]: (state.roundTurnsTaken[playerId] ?? 0) + 1,
-        },
-        roundScore: {
-          ...state.roundScore,
-          [playerId]: (state.roundScore[playerId] ?? 0) + word.length,
-        },
-        roundLongest: {
-          ...state.roundLongest,
-          [playerId]: Math.max(state.roundLongest[playerId] ?? 0, word.length),
-        },
-        roundTotalResponseMs: {
-          ...state.roundTotalResponseMs,
-          [playerId]: (state.roundTotalResponseMs[playerId] ?? 0) + responseMs,
-        },
-        roundValidCount: {
-          ...state.roundValidCount,
-          [playerId]: (state.roundValidCount[playerId] ?? 0) + 1,
-        },
-      };
-
-      const res = advanceTurn(nextState, now);
+      const res = acceptWordForPlayer(state, playerId, check.word, now);
       return { state: res.state, changed: true, finished: res.finished };
     }
 
@@ -1009,6 +1079,18 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
   },
 
   onTick(state, now) {
+    if (
+      state.activePlayerId === "bot-wordsmith" &&
+      now < state.turnDeadline &&
+      now >= state.turnStartedAt + 1800
+    ) {
+      const botWord = pickBotWord(state);
+      if (botWord) {
+        const res = acceptWordForPlayer(state, "bot-wordsmith", botWord, now);
+        return { state: res.state, changed: true, finished: res.finished };
+      }
+    }
+
     if (now < state.turnDeadline) {
       return { state, changed: false };
     }
@@ -1108,6 +1190,9 @@ export const wordChainServerModule: ServerGameModule<WordChainState, WordChainSe
       liveTypingPreviewEnabled: state.settings.liveTypingPreview,
       history: state.history.slice(-40),
       totalLetters: state.totalLetters,
+      participants: state.players,
+      autoJoinQueueIds: state.autoJoinQueueIds,
+      vsBot: Boolean(state.settings.vsBot),
     };
   },
 };

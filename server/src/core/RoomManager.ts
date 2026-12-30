@@ -514,7 +514,8 @@ export class RoomManager {
       return { ok: false, error: "Select at least 1 word category." };
     }
     const effectiveMinPlayers =
-      mod.meta.id === "imposter" && Boolean(room.settings.passThePhone)
+      (mod.meta.id === "imposter" && Boolean(room.settings.passThePhone)) ||
+      (mod.meta.id === "word-chain" && Boolean(room.settings.vsBot))
         ? 1
         : mod.meta.minPlayers;
     const configuredMax = Number(room.settings.maxPlayers);

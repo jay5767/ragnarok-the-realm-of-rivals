@@ -191,7 +191,8 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
       return "Select at least 1 category to start.";
     }
     const effectiveMinPlayers =
-      currentGame.id === "imposter" && Boolean(room.settings.passThePhone)
+      (currentGame.id === "imposter" && Boolean(room.settings.passThePhone)) ||
+      (currentGame.id === "word-chain" && Boolean(room.settings.vsBot))
         ? 1
         : currentGame.minPlayers;
     if (connectedPlayers.length < effectiveMinPlayers) {
@@ -207,6 +208,7 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
     room.settings.categories,
     room.settings.placementTopics,
     room.settings.passThePhone,
+    room.settings.vsBot,
   ]);
 
   const copyText = async (value: string, type: "code" | "link") => {

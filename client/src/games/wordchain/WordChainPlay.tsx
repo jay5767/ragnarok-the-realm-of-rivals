@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Check, Flame, Heart, HelpCircle, LogOut, Send, X, Zap } from "lucide-react";
+import { AlertTriangle, Check, Flame, Heart, HelpCircle, LogOut, Send, Skull, X, Zap } from "lucide-react";
+import type { RoomPlayer } from "@ctp/shared";
 import type { GamePlayProps } from "../../registry/GameRegistry";
 import { useSocket } from "../../context/SocketContext";
 import { useSound } from "../../context/SoundContext";
 import { CountdownRing } from "../../components/CountdownRing";
-import { PlayerChip } from "../../components/PlayerChip";
+import { PlayerAvatar } from "../../components/PlayerAvatar";
 import { HowToPlayModal } from "../../components/HowToPlayModal";
 import { WordChainReactorArt } from "../../components/GameArtwork";
 
@@ -49,6 +50,9 @@ interface WordChainView {
   liveTypingPreviewEnabled: boolean;
   history: WordHistoryItem[];
   totalLetters: Record<string, number>;
+  participants?: RoomPlayer[];
+  autoJoinQueueIds?: string[];
+  vsBot?: boolean;
 }
 
 export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
@@ -89,10 +93,17 @@ export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
     );
   }
 
-  const activePlayer = room.players.find((p) => p.id === view.activePlayerId);
+  const participants =
+    view.participants && view.participants.length > 0 ? view.participants : room.players;
+  const activePlayer = participants.find((p) => p.id === view.activePlayerId);
   const nextPlayer = view.nextPlayerId
-    ? room.players.find((p) => p.id === view.nextPlayerId)
+    ? participants.find((p) => p.id === view.nextPlayerId)
     : null;
+  const isSpectator = !participants.some((p) => p.id === room.selfId);
+  const isAutoJoinQueued = Boolean(view.autoJoinQueueIds?.includes(room.selfId));
+  const activeIdx = Math.max(0, participants.findIndex((p) => p.id === view.activePlayerId));
+  const activeAngleDeg =
+    participants.length > 0 ? (activeIdx / participants.length) * 360 - 90 : -90;
 
   // Live pre-submit rule indicators for the active player
   const cleaned = wordInput.trim();
@@ -284,33 +295,185 @@ export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
         </div>
       </div>
 
-      {/* Centerpiece Word Reactor Arena */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-[var(--surface)] to-amber-500/10 p-6 sm:p-8 flex flex-col md:flex-row items-center gap-8">
-        <WordChainReactorArt letter={view.requiredStartLetter ?? "*"} />
+      {/* JKLM-Style Circular Table Ring + Rotating Arrow + Central Word Reactor */}
+      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-[var(--surface)] to-amber-500/10 p-4 sm:p-6 space-y-6">
+        <div
+          data-testid="wordchain-circular-ring"
+          className="relative mx-auto w-full max-w-[640px] h-[340px] sm:h-[400px] rounded-3xl border border-white/10 bg-[#14161d]/75 dark:bg-[#0d0f15]/85 overflow-hidden select-none"
+        >
+          {/* Subtle orbital ring */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[230px] h-[230px] sm:w-[290px] sm:h-[290px] rounded-full border border-dashed border-emerald-500/25"
+          />
 
-        <div className="flex-1 w-full min-w-0 space-y-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tabular">
-              <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 font-semibold inline-flex items-center gap-1">
-                <Zap className="w-3.5 h-3.5" /> Min {view.minLength} letters
-              </span>
-              <span className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--muted)]">
-                {view.turnTotalSec}s timer
-              </span>
-              {view.previousWord && (
-                <span className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-                  Previous: {view.previousWord.slice(0, -1)}
-                  <strong className="text-amber-500">
-                    {view.previousWord.slice(-1).toUpperCase()}
-                  </strong>
-                </span>
-              )}
+          {/* Rotating Turn Arrow pointing at active player */}
+          <motion.div
+            aria-hidden="true"
+            animate={{ rotate: activeAngleDeg }}
+            transition={{ type: "spring", stiffness: 260, damping: 24 }}
+            className="pointer-events-none absolute left-1/2 top-1/2 w-0 h-0 z-10"
+          >
+            <div className="relative flex items-center">
+              <div className="w-[74px] sm:w-[98px] h-1.5 rounded-full bg-gradient-to-r from-amber-400/20 via-amber-400 to-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.7)]" />
+              <div
+                style={{
+                  width: 0,
+                  height: 0,
+                  borderTop: "8px solid transparent",
+                  borderBottom: "8px solid transparent",
+                  borderLeft: "14px solid #fbbf24",
+                }}
+              />
             </div>
-            <p className="text-sm text-[var(--muted)] pt-1">
+          </motion.div>
+
+          {/* Center Word Reactor Prompt */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5">
+            <div className="scale-[0.72] sm:scale-[0.82] origin-center">
+              <WordChainReactorArt letter={view.requiredStartLetter ?? "*"} />
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-mono-tabular">
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold inline-flex items-center gap-1">
+                <Zap className="w-3 h-3" /> Min {view.minLength}
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 font-semibold">
+                {view.turnTotalSec}s
+              </span>
+            </div>
+          </div>
+
+          {/* Player Seats Around the Ring */}
+          {participants.map((p, idx) => {
+            const angleRad = ((idx / Math.max(1, participants.length)) * 360 - 90) * (Math.PI / 180);
+            const rx = participants.length <= 4 ? 35 : 38;
+            const ry = participants.length <= 4 ? 35 : 38;
+            const leftPct = 50 + rx * Math.cos(angleRad);
+            const topPct = 50 + ry * Math.sin(angleRad);
+            const isAlive = view.aliveIds.includes(p.id);
+            const playerLives = view.lives[p.id] ?? 0;
+            const isActive = view.activePlayerId === p.id;
+            const typedText = isActive
+              ? isMyTurn
+                ? wordInput.replace(/[^A-Za-z]/g, "").toUpperCase()
+                : view.livePreviewText.toUpperCase()
+              : "";
+
+            return (
+              <div
+                key={p.id}
+                style={{ left: `${leftPct}%`, top: `${topPct}%`, transform: "translate(-50%, -50%)" }}
+                className={`absolute z-20 flex flex-col items-center gap-0.5 transition-opacity ${
+                  !isAlive ? "opacity-55" : ""
+                }`}
+              >
+                {/* Hearts or Skull Badge Above Avatar */}
+                <div className="flex items-center justify-center gap-0.5 min-h-[16px]">
+                  {!isAlive ? (
+                    <span
+                      title="Eliminated"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/50 text-rose-300 text-[10px] font-bold"
+                    >
+                      <Skull className="w-3 h-3" />
+                    </span>
+                  ) : !view.isEliminationMode ? (
+                    Array.from({ length: view.maxLives }).map((_, i) => (
+                      <Heart
+                        key={i}
+                        className={`w-3.5 h-3.5 ${
+                          i < playerLives
+                            ? "fill-rose-500 text-rose-500 drop-shadow-[0_0_4px_rgba(244,63,94,0.65)]"
+                            : "text-slate-600"
+                        }`}
+                      />
+                    ))
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-[9px] font-mono-tabular text-slate-200 font-bold">
+                      {view.roundScore[p.id] ?? 0} pts
+                    </span>
+                  )}
+                </div>
+
+                {/* Avatar with Active Glow */}
+                <div
+                  className={`rounded-full p-0.5 transition-all ${
+                    isActive
+                      ? "ring-2 ring-emerald-400 bg-emerald-500/25 shadow-[0_0_18px_rgba(16,185,129,0.6)] scale-110"
+                      : "ring-1 ring-white/20 bg-slate-900/60"
+                  }`}
+                >
+                  <PlayerAvatar
+                    avatarId={p.avatarId}
+                    initials={p.nickname.slice(0, 2).toUpperCase()}
+                    size="sm"
+                    animated={false}
+                  />
+                </div>
+
+                {/* Name + Score */}
+                <div className="px-2 py-0.5 rounded-full bg-slate-950/85 border border-white/15 text-[10px] sm:text-[11px] font-semibold text-white whitespace-nowrap max-w-[112px] truncate">
+                  {p.nickname}
+                  {p.id === room.selfId ? " (You)" : ""}
+                </div>
+
+                {/* Live Keystroke Display Under Active Avatar (Optional Toggle) */}
+                {isActive && (
+                  <div
+                    data-testid="wordchain-avatar-keystrokes"
+                    className="min-h-[18px] px-2 py-0.5 rounded-md bg-black/75 border border-emerald-500/40 font-mono-tabular text-[11px] sm:text-xs font-bold tracking-wider whitespace-nowrap max-w-[150px] truncate"
+                  >
+                    {view.liveTypingPreviewEnabled ? (
+                      typedText.length > 0 ? (
+                        typedText.split("").map((ch, cIdx) => {
+                          const isStartMatch =
+                            cIdx === 0 &&
+                            view.requiredStartLetter &&
+                            ch === view.requiredStartLetter.toUpperCase();
+                          const isContainMatch =
+                            view.requiredContainLetter &&
+                            ch === view.requiredContainLetter.toUpperCase();
+                          return (
+                            <span
+                              key={cIdx}
+                              className={
+                                isStartMatch || isContainMatch
+                                  ? "text-emerald-400 font-black"
+                                  : "text-slate-200"
+                              }
+                            >
+                              {ch}
+                            </span>
+                          );
+                        })
+                      ) : (
+                        <span className="text-slate-400 font-normal text-[10px]">typing…</span>
+                      )
+                    ) : (
+                      <span className="text-emerald-300 text-[10px]">up now</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Word Submission Controls */}
+        <div className="max-w-2xl mx-auto w-full space-y-4">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono-tabular">
+            {view.previousWord && (
+              <span className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+                Previous: {view.previousWord.slice(0, -1)}
+                <strong className="text-amber-500">
+                  {view.previousWord.slice(-1).toUpperCase()}
+                </strong>
+              </span>
+            )}
+            <span className="text-[var(--muted)]">
               {view.requiredStartLetter
-                ? `Your word must start with ${view.requiredStartLetter} and include at least ${view.minLength} letters.`
-                : `Start with any non-banned letter and include at least ${view.minLength} letters.`}
-            </p>
+                ? `Start with ${view.requiredStartLetter} · Min ${view.minLength} letters`
+                : `Any non-banned letter · Min ${view.minLength} letters`}
+            </span>
           </div>
 
           {isMyTurn ? (
@@ -419,80 +582,54 @@ export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
               )}
             </motion.form>
           ) : (
-            <div className="rounded-xl border border-emerald-500/30 bg-[var(--bg)] px-4 py-4 space-y-1">
-              <div className="text-xs uppercase tracking-wider text-[var(--muted)]">
-                {activePlayer?.nickname ?? "Player"} is typing...
-              </div>
-              {view.liveTypingPreviewEnabled && (
-                <div
-                  data-testid="wordchain-live-preview"
-                  className="font-mono-tabular text-xl font-semibold text-emerald-500 min-h-[28px]"
-                >
-                  {view.livePreviewText || (
-                    <span className="text-[var(--muted)] font-normal text-sm">
-                      Waiting for keystrokes
-                    </span>
-                  )}
+            <div className="rounded-xl border border-emerald-500/30 bg-[var(--bg)] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-xs uppercase tracking-wider text-[var(--muted)]">
+                  {activePlayer?.nickname ?? "Player"} is up
                 </div>
+                {view.liveTypingPreviewEnabled && (
+                  <div
+                    data-testid="wordchain-live-preview"
+                    className="font-mono-tabular text-lg font-semibold text-emerald-500 min-h-[26px]"
+                  >
+                    {view.livePreviewText || (
+                      <span className="text-[var(--muted)] font-normal text-sm">
+                        Waiting for keystrokes
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              {isSpectator && (
+                <button
+                  type="button"
+                  data-testid="wordchain-auto-join-btn"
+                  onClick={() => void sendAction("toggle_auto_join")}
+                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+                    isAutoJoinQueued
+                      ? "bg-emerald-600 border-emerald-500 text-white shadow-sm"
+                      : "bg-emerald-500/15 border-emerald-500/45 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                  }`}
+                >
+                  {isAutoJoinQueued ? "✓ Auto-Join Queued" : "Auto-Join Next Round"}
+                </button>
               )}
             </div>
           )}
         </div>
       </div>
 
-      {/* Bottom Arcade Player Cards with Animated Rose Hearts */}
-      <footer className="border-t border-[var(--border)] pt-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {room.players.map((p) => {
-            const isAlive = view.aliveIds.includes(p.id);
-            const playerLives = view.lives[p.id] ?? 0;
-            const isActive = view.activePlayerId === p.id;
-            const elimBadge = view.isEliminationMode
-              ? `R${view.eliminationRound} score: ${view.roundScore[p.id] ?? 0}`
-              : undefined;
-
-            return (
-              <div
-                key={p.id}
-                className={`rounded-xl p-1 transition-all ${
-                  isActive ? "ring-2 ring-emerald-500 bg-emerald-500/5" : ""
-                }`}
-              >
-                <PlayerChip
-                  player={p}
-                  isSelf={p.id === room.selfId}
-                  eliminated={!isAlive}
-                  score={view.totalLetters[p.id] ?? 0}
-                  extraBadge={isActive ? "Active turn" : elimBadge}
-                />
-                {!view.isEliminationMode && (
-                  <div className="flex items-center gap-1.5 px-3 pt-1.5" aria-label={`${playerLives} lives`}>
-                    {Array.from({ length: view.maxLives }).map((_, i) => (
-                      <motion.div
-                        key={i}
-                        animate={
-                          i < playerLives && isActive
-                            ? { scale: [1, 1.18, 1] }
-                            : undefined
-                        }
-                        transition={{ duration: 1.1, repeat: Infinity }}
-                      >
-                        <Heart
-                          className={`w-4 h-4 ${
-                            i < playerLives
-                              ? "fill-rose-500 text-rose-500"
-                              : "text-[var(--border)]"
-                          }`}
-                        />
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+      {/* Spectator Auto-Join Bar when not in active turn box */}
+      {isSpectator && isMyTurn === false && (
+        <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs">
+          <span className="text-[var(--muted)]">
+            Spectating current match
+            {view.autoJoinQueueIds && view.autoJoinQueueIds.length > 0
+              ? ` · ${view.autoJoinQueueIds.length} queued for next round`
+              : ""}
+          </span>
         </div>
-      </footer>
+      )}
 
       {gameMeta && (
         <HowToPlayModal
