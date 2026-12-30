@@ -115,7 +115,7 @@ export function LiveStreetCamera({ lat, lng, round, className = "" }: LiveStreet
           title="Atlas Drop 360 Street View Camera"
           src={src}
           referrerPolicy="no-referrer-when-downgrade"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+          allow="accelerometer; gyroscope; autoplay; clipboard-write; encrypted-media; picture-in-picture"
           className="w-full border-0"
           style={{
             height: "calc(100% + 90px)",
