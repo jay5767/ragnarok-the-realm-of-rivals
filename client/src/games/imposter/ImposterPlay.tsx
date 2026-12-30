@@ -259,10 +259,9 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
       }
       return;
     }
-    const isFinalOutcome =
-      room.status === "RESULTS" ||
-      (view.phase === "ROUND_RESULT" && view.round >= view.totalRounds);
-    if (!isFinalOutcome) return;
+    const isRoundOutcome =
+      room.status === "RESULTS" || view.phase === "ROUND_RESULT";
+    if (!isRoundOutcome) return;
     if (view.roundWinner !== "crew" && view.roundWinner !== "imposters") return;
     if (crewWinPlayedRoundRef.current === view.round) return;
     crewWinPlayedRoundRef.current = view.round;
@@ -896,11 +895,6 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
                         <Mic className="w-4 h-4 animate-pulse" />
                         Your Turn — Say Your Clue Orally!
                       </span>
-                      <span className="text-xs font-mono-tabular px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-                        {view.role === "crew" && view.secretWord
-                          ? `Secret: ${view.secretWord}`
-                          : "Role: Imposter"}
-                      </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-500/35 bg-purple-500/10 p-3.5">
                       <p className="text-xs text-white/80">
@@ -963,11 +957,6 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
                       {isSentenceMode
                         ? "describe with a short sentence"
                         : "type one clue word"}
-                    </span>
-                    <span className="text-xs font-mono-tabular px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-                      {view.role === "crew" && view.secretWord
-                        ? `Secret: ${view.secretWord}`
-                        : "Role: Imposter"}
                     </span>
                   </div>
 
