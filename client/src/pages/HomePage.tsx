@@ -759,6 +759,19 @@ export function HomePage() {
                           <circle cx="60" cy="92" r="5" fill="#f0d47a" stroke="#5a3a12" strokeWidth="1.5" />
                         </svg>
                       </div>
+                    ) : game.id === "atlas-drop" ? (
+                      <div className="relative w-full h-32 rounded-xl overflow-hidden border border-[#245734]/60 bg-[#0b1911]">
+                        <img
+                          src="/images/games/atlas-drop.jpg"
+                          alt="Atlas Drop thumbnail"
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-r from-[#144119]/65 via-transparent to-transparent pointer-events-none" />
+                        <span className="absolute top-2 left-2 rounded-full bg-[#ffd700] text-[#112b18] px-2 py-0.5 text-[10px] font-extrabold tracking-wide shadow">
+                          360° LIVE
+                        </span>
+                      </div>
                     ) : (
                       <div className="w-full h-32 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex items-center justify-center">
                         <Gamepad2 className="w-8 h-8 text-[var(--muted)]" />

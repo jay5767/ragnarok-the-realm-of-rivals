@@ -90,7 +90,29 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const [shakeLock, setShakeLock] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   const [telemetryOpen, setTelemetryOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const lastRoundRef = useRef<number>(0);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && stageRef.current) {
+        await stageRef.current.requestFullscreen();
+      } else if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 200);
@@ -150,7 +172,14 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
       <Confetti active={highPrecision} />
 
       {/* Full-Bleed Immersive Camera & Floating HUD Stage */}
-      <div className="relative w-full h-[calc(100vh-170px)] min-h-[540px] max-h-[780px] rounded-2xl overflow-hidden border border-[var(--border)] bg-[#0b0c10] shadow-2xl">
+      <div
+        ref={stageRef}
+        className={`relative w-full overflow-hidden border border-[#245734]/60 bg-[#0b0c10] shadow-2xl ${
+          isFullscreen
+            ? "h-screen rounded-none border-0"
+            : "h-[calc(100vh-145px)] min-h-[560px] max-h-[820px] rounded-2xl"
+        }`}
+      >
         {/* Live Camera (when guessing) or Full Reveal Map (when ROUND_REVEAL) */}
         {view.phase === "GUESSING" ? (
           <LiveStreetCamera
@@ -179,36 +208,46 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           </div>
         )}
 
-        {/* Top-Left Floating HUD */}
+        {/* Top-Left Floating Forest-Green & Kinetics HUD */}
         <div className="absolute top-12 left-3 z-20 flex flex-wrap items-center gap-2 pointer-events-none">
-          <div className="pointer-events-auto rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3.5 py-1.5 flex items-center gap-2.5 shadow-lg">
+          <div className="pointer-events-auto rounded-2xl bg-[#144119]/90 border-2 border-[#245734] px-3.5 py-1.5 flex items-center gap-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.4)]">
             <span
-              className="kn-chromatic text-xs font-extrabold tracking-wide kn-shimmer-text"
+              className="kn-chromatic text-xs font-extrabold tracking-wide text-white"
               data-text="ATLAS DROP"
             >
               ATLAS DROP
             </span>
-            <span className="text-[11px] font-mono-tabular text-amber-300 font-bold">
-              R{view.round}/{view.totalRounds}
+            <span className="text-[11px] font-mono-tabular text-[#ffd700] font-bold">
+              Round {view.round}/{view.totalRounds}
             </span>
           </div>
 
-          <div className="kn-glow-pulse pointer-events-auto rounded-full px-3 py-1 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 bg-black/80">
+          <div className="kn-glow-pulse pointer-events-auto rounded-2xl px-3 py-1.5 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 bg-[#112b18]/90">
             <Timer className="w-3.5 h-3.5" />
             <span>{secsLeft}s</span>
           </div>
 
           {view.mode === "hp_duel" ? (
-            <div className="pointer-events-auto rounded-full px-3 py-1 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border border-rose-500/45 bg-black/75 text-rose-300">
+            <div className="pointer-events-auto rounded-2xl px-3 py-1.5 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border-2 border-rose-500/60 bg-[#1a0b0e]/90 text-rose-300 shadow-lg">
               <Heart className="w-3.5 h-3.5" />
               <span>{myHp} HP</span>
             </div>
           ) : (
-            <div className="pointer-events-auto rounded-full px-3 py-1 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border border-emerald-500/45 bg-black/75 text-emerald-300">
+            <div className="pointer-events-auto rounded-2xl px-3 py-1.5 text-xs font-mono-tabular font-bold inline-flex items-center gap-1.5 border-2 border-[#245734] bg-[#144119]/90 text-[#4ade80] shadow-lg">
               <Trophy className="w-3.5 h-3.5" />
-              <span>{view.scores[room.selfId] ?? 0} pts</span>
+              <span>{view.scores[room.selfId] ?? 0} Points</span>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+            className="pointer-events-auto kn-btn-glass rounded-2xl px-3 py-1.5 text-xs font-bold text-white inline-flex items-center gap-1.5 bg-[#144119]/85 border-[#245734]"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span>{isFullscreen ? "Exit" : "Fullscreen"}</span>
+          </button>
         </div>
 
         {/* Top-Right Telemetry & Hint Drawer (Guessing) */}
