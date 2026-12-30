@@ -67,11 +67,26 @@ export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
   const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number>(view?.turnTotalSec ?? 15);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const trailEndRef = useRef<HTMLDivElement | null>(null);
 
   const gameMeta = room.availableGames.find((g) => g.id === "word-chain");
   const isMyTurn = Boolean(view && view.activePlayerId === room.selfId);
+
+  useEffect(() => {
+    if (!view?.turnDeadline) {
+      setSecondsLeft(view?.turnTotalSec ?? 15);
+      return;
+    }
+    const update = () => {
+      const rem = Math.max(0, Math.ceil((view.turnDeadline! - Date.now()) / 1000));
+      setSecondsLeft(rem);
+    };
+    update();
+    const id = window.setInterval(update, 200);
+    return () => window.clearInterval(id);
+  }, [view?.turnDeadline, view?.turnTotalSec]);
 
   useEffect(() => {
     setWordInput("");
@@ -492,20 +507,56 @@ export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
 
       {/* Word Submission Controls */}
         <div className="max-w-2xl mx-auto w-full space-y-4">
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-mono-tabular">
-            {view.previousWord && (
-              <span className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-                Previous: {view.previousWord.slice(0, -1)}
-                <strong className="text-amber-500">
-                  {view.previousWord.slice(-1).toUpperCase()}
-                </strong>
+          {/* Prominent In-Game Timer (.ld-clock) + Main Rule Points */}
+          <div className="rounded-2xl border border-emerald-500/35 bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div
+              className={`flex items-center gap-3 ${
+                secondsLeft <= 3
+                  ? "text-rose-500"
+                  : secondsLeft <= 6
+                    ? "text-amber-500"
+                    : "text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              <div className="ld-clock scale-[0.85] origin-center" aria-hidden="true" />
+              <div className="leading-tight">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  Turn Timer
+                </div>
+                <div className="font-mono-tabular text-xl font-black">
+                  {secondsLeft}s
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-mono-tabular">
+              {view.previousWord && (
+                <span className="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] font-semibold">
+                  Prev: {view.previousWord.slice(0, -1)}
+                  <strong className="text-amber-500">
+                    {view.previousWord.slice(-1).toUpperCase()}
+                  </strong>
+                </span>
+              )}
+              <span className="px-3 py-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 font-extrabold text-emerald-700 dark:text-emerald-300">
+                {view.requiredStartLetter
+                  ? `Word should start with "${view.requiredStartLetter}"`
+                  : "Any non-banned letter"}
               </span>
-            )}
-            <span className="text-[var(--muted)]">
-              {view.requiredStartLetter
-                ? `Start with ${view.requiredStartLetter} · Min ${view.minLength} letters`
-                : `Any non-banned letter · Min ${view.minLength} letters`}
-            </span>
+              <span className="px-2.5 py-1 rounded-lg border border-amber-500/40 bg-amber-500/15 font-bold text-amber-700 dark:text-amber-300">
+                Min {view.minLength} letters
+              </span>
+              {view.requiredContainLetter && (
+                <span className="px-2.5 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/15 font-bold text-cyan-700 dark:text-cyan-300">
+                  Must include &quot;{view.requiredContainLetter}&quot;
+                </span>
+              )}
+              {view.bannedLetters.length > 0 && (
+                <span className="px-2.5 py-1 rounded-lg border border-rose-500/40 bg-rose-500/15 font-bold text-rose-600 dark:text-rose-300">
+                  Banned: {view.bannedLetters.join(" ")}
+                </span>
+              )}
+            </div>
           </div>
 
           {isMyTurn ? (

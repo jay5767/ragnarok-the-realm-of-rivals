@@ -1543,3 +1543,36 @@ html[data-performance-mode="true"] .group:hover .group-hover\:translate-x-2 {
   from { transform: scaleY(0.18); }
   to   { transform: scaleY(1); }
 }
+
+/* 24 Chrono — clock hands */
+.ld-clock {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--ink, currentColor);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ld-clock::before,
+.ld-clock::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--ink, currentColor);
+  transform-origin: bottom center;
+}
+.ld-clock::before {
+  height: 14px;
+  animation: ld-clock-spin 2s linear infinite;
+}
+.ld-clock::after {
+  height: 9px;
+  animation: ld-clock-spin 12s linear infinite;
+}
+@keyframes ld-clock-spin {
+  to { transform: rotate(360deg); }
+}
