@@ -12,11 +12,13 @@ import {
   MapPin,
   Maximize2,
   Minimize2,
+  Music2,
   Pencil,
   Pin,
   PinOff,
   RotateCcw,
   Search,
+  SkipForward,
   Sparkles,
   Timer,
   Trophy,
@@ -136,80 +138,19 @@ const REGION_LABELS: Record<AtlasRegion, string> = {
   oceania: "Oceania",
 };
 
-/** Synthesizes a soft ambient chill chord loop when audio is enabled. */
-function startAmbientPad(): () => void {
-  const AudioCtx =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return () => {};
-  const ctx = new AudioCtx();
-  const master = ctx.createGain();
-  master.gain.value = 0.04;
-  master.connect(ctx.destination);
+const ATLAS_MUSIC_TRACKS = [
+  { id: "midnight", title: "Midnight Lo-Fi", src: "/sounds/atlas-music-1.mp3" },
+  { id: "skyline", title: "Skyline Piano", src: "/sounds/atlas-music-2.mp3" },
+] as const;
 
-  const chords = [
-    [220, 261.63, 329.63, 392.0],
-    [174.61, 220, 261.63, 349.23],
-    [196, 246.94, 293.66, 392.0],
-    [164.81, 196, 246.94, 329.63],
-  ];
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 540;
-  filter.connect(master);
-
-  let step = 0;
-  let activeOscs: OscillatorNode[] = [];
-
-  const playChord = () => {
-    const now = ctx.currentTime;
-    const notes = chords[step % chords.length];
-    step++;
-    activeOscs.forEach((o) => {
-      try {
-        o.stop(now + 0.4);
-      } catch {
-        // ignore
-      }
-    });
-    activeOscs = notes.map((freq) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.24, now + 0.8);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 3.9);
-      osc.connect(gain);
-      gain.connect(filter);
-      osc.start(now);
-      osc.stop(now + 4.0);
-      return osc;
-    });
-  };
-
-  playChord();
-  const timer = window.setInterval(playChord, 3800);
-
-  return () => {
-    window.clearInterval(timer);
-    activeOscs.forEach((o) => {
-      try {
-        o.stop();
-      } catch {
-        // ignore
-      }
-    });
-    void ctx.close().catch(() => {});
-  };
-}
+const ATLAS_MUSIC_ON_KEY = "ragnarok-atlas-music-on";
+const ATLAS_MUSIC_TRACK_KEY = "ragnarok-atlas-music-track";
 
 export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const view = room.gameView as AtlasDropView | null;
   const navigate = useNavigate();
   const { backToLobby, leaveRoom, reactions } = useSocket();
-  const { playSound, soundOn, toggleSound } = useSound();
+  const { playSound, soundOn, toggleSound, sfxVolume } = useSound();
   const { showToast } = useToast();
 
   const [draftPin, setDraftPin] = useState<{ lat: number; lng: number } | null>(null);
@@ -243,7 +184,15 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [mapsModalOpen, setMapsModalOpen] = useState(false);
   const [mapSearch, setMapSearch] = useState("");
-  const [ambientOn, setAmbientOn] = useState(false);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    return localStorage.getItem(ATLAS_MUSIC_ON_KEY) !== "off";
+  });
+  const [musicTrackIdx, setMusicTrackIdx] = useState<number>(() => {
+    if (typeof window === "undefined") return 0;
+    const raw = Number(localStorage.getItem(ATLAS_MUSIC_TRACK_KEY));
+    return raw === 1 ? 1 : 0;
+  });
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Session mute & reactions visibility
@@ -251,6 +200,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const [reactionsOff, setReactionsOff] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastRoundRef = useRef<number>(0);
   const autoSubmittedRoundRef = useRef<number>(0);
 
@@ -272,10 +222,54 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   }, []);
 
   useEffect(() => {
-    if (!ambientOn || !soundOn) return;
-    const stop = startAmbientPad();
-    return () => stop();
-  }, [ambientOn, soundOn]);
+    const track = ATLAS_MUSIC_TRACKS[musicTrackIdx] ?? ATLAS_MUSIC_TRACKS[0];
+    if (!musicAudioRef.current) {
+      const audio = new Audio(track.src);
+      audio.loop = true;
+      audio.preload = "auto";
+      musicAudioRef.current = audio;
+    }
+    const audio = musicAudioRef.current;
+    const targetPath = track.src;
+    if (!audio.src.endsWith(targetPath)) {
+      audio.pause();
+      audio.src = targetPath;
+      audio.currentTime = 0;
+    }
+    audio.volume = Math.max(0.05, Math.min(0.75, 0.36 * sfxVolume));
+
+    if (!musicEnabled || !soundOn) {
+      audio.pause();
+      return;
+    }
+
+    const tryPlay = () => {
+      void audio.play().catch(() => {});
+    };
+    tryPlay();
+
+    const onGesture = () => {
+      if (musicEnabled && soundOn && audio.paused) {
+        tryPlay();
+      }
+    };
+    window.addEventListener("pointerdown", onGesture, { passive: true });
+    window.addEventListener("keydown", onGesture, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", onGesture);
+      window.removeEventListener("keydown", onGesture);
+    };
+  }, [musicEnabled, musicTrackIdx, soundOn, sfxVolume]);
+
+  useEffect(() => {
+    return () => {
+      if (musicAudioRef.current) {
+        musicAudioRef.current.pause();
+        musicAudioRef.current.src = "";
+        musicAudioRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 200);
@@ -424,11 +418,32 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
 
   const toggleAudioMute = () => {
     toggleSound();
-    if (!soundOn) {
-      setAmbientOn(true);
-    } else {
-      setAmbientOn(false);
+  };
+
+  const handleToggleMusic = () => {
+    playSound("tap");
+    const next = !musicEnabled;
+    setMusicEnabled(next);
+    localStorage.setItem(ATLAS_MUSIC_ON_KEY, next ? "on" : "off");
+    if (next && !soundOn) {
+      toggleSound();
     }
+    showToast(next ? `Music On · ${ATLAS_MUSIC_TRACKS[musicTrackIdx]?.title}` : "Music turned off", "info");
+  };
+
+  const handleCycleMusic = () => {
+    playSound("tap");
+    const nextIdx = (musicTrackIdx + 1) % ATLAS_MUSIC_TRACKS.length;
+    setMusicTrackIdx(nextIdx);
+    localStorage.setItem(ATLAS_MUSIC_TRACK_KEY, String(nextIdx));
+    if (!musicEnabled) {
+      setMusicEnabled(true);
+      localStorage.setItem(ATLAS_MUSIC_ON_KEY, "on");
+    }
+    if (!soundOn) {
+      toggleSound();
+    }
+    showToast(`Playing: ${ATLAS_MUSIC_TRACKS[nextIdx].title}`, "info");
   };
 
   const handleSelectPin = (coords: { lat: number; lng: number }) => {
@@ -509,13 +524,13 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
         )}
       </div>
 
-      {/* Top-Left: Leave Button (with confirmation) + Return to Start + Kinetic Brand */}
+      {/* Top-Left: Leave Button (with confirmation) + Return to Start + Music Controls + Brand */}
       <div
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute top-3 left-3 z-[1100] flex flex-wrap items-center gap-2"
+        className="absolute top-3 left-3 z-[1100] flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-205px)] sm:max-w-[calc(100vw-240px)]"
       >
-        <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 shadow-lg">
+        <div className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 shadow-lg">
           <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
           <span className="kn-chromatic text-xs font-black tracking-wide text-white" data-text="WORLD ATLAS">
             WORLD ATLAS
@@ -551,6 +566,42 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             <RotateCcw className="w-3.5 h-3.5 text-[#4ade80]" />
           </button>
         )}
+
+        {/* Music On/Off + Change Track Pill */}
+        <div className="inline-flex items-center rounded-full bg-black/75 backdrop-blur-md border border-white/20 shadow-lg overflow-hidden">
+          <button
+            type="button"
+            onClick={handleToggleMusic}
+            data-testid="atlas-music-toggle"
+            title={musicEnabled && soundOn ? "Turn music off" : "Turn music on"}
+            aria-label={musicEnabled && soundOn ? "Turn music off" : "Turn music on"}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-extrabold transition-colors cursor-pointer ${
+              musicEnabled && soundOn
+                ? "bg-[#144119]/90 text-[#4ade80] hover:bg-[#1c5924]"
+                : "text-white/65 hover:text-white hover:bg-white/10"
+            }`}
+          >
+            {musicEnabled && soundOn ? (
+              <Music2 className="w-3.5 h-3.5 animate-pulse" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 text-rose-300" />
+            )}
+            <span className="hidden sm:inline">{musicEnabled && soundOn ? "Music On" : "Music Off"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleCycleMusic}
+            data-testid="atlas-music-switch"
+            title={`Switch track (current: ${ATLAS_MUSIC_TRACKS[musicTrackIdx]?.title})`}
+            aria-label="Switch music track"
+            className="inline-flex items-center gap-1 border-l border-white/15 px-2.5 py-1.5 text-[11px] font-bold text-white/90 hover:text-[#4ade80] hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <SkipForward className="w-3 h-3 text-[#4ade80]" />
+            <span className="max-w-[82px] sm:max-w-[116px] truncate">
+              {ATLAS_MUSIC_TRACKS[musicTrackIdx]?.title}
+            </span>
+          </button>
+        </div>
 
         {view.telemetry.continent && (
           <div className="kn-stagger-in rounded-full bg-[#144119]/95 border border-[#4ade80]/60 px-3 py-1 text-xs font-bold text-white shadow-lg">
