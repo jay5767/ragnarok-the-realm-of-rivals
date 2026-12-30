@@ -242,19 +242,16 @@ export default function ImposterPlay({ room, sendAction }: GamePlayProps) {
     if (view.phase === "ROLE_REVEAL" && view.round === 1) {
       crewWinPlayedRoundRef.current = null;
       if (!roleRevealPlayedRef.current) {
+        roleRevealPlayedRef.current = true;
         try {
           const audio = new Audio("/sounds/imposter-role-reveal.mp3");
           audio.volume = 0.55;
-          void audio
-            .play()
-            .then(() => {
-              roleRevealPlayedRef.current = true;
-            })
-            .catch(() => {
-              // Autoplay blocked; will play on first role-card hold/touch
-            });
+          void audio.play().catch(() => {
+            // Autoplay blocked; allow first role-card tap/hold to play it
+            roleRevealPlayedRef.current = false;
+          });
         } catch {
-          // ignore
+          roleRevealPlayedRef.current = false;
         }
       }
       return;
