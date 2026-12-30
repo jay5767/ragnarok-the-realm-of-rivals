@@ -295,14 +295,16 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
 
   const revealPins = useMemo<GeoPinMarker[]>(() => {
     if (!view || view.phase !== "ROUND_REVEAL" || !view.lastReveal) return [];
-    return view.lastReveal.guesses.map((g) => ({
-      id: g.playerId,
-      nickname: g.nickname,
-      lat: g.lat,
-      lng: g.lng,
-      distanceKm: g.distanceKm,
-      isSelf: g.playerId === room.selfId,
-    }));
+    return view.lastReveal.guesses
+      .filter((g) => g.baseScore > 0 || g.lat !== 0 || g.lng !== 0)
+      .map((g) => ({
+        id: g.playerId,
+        nickname: g.nickname,
+        lat: g.lat,
+        lng: g.lng,
+        distanceKm: g.distanceKm,
+        isSelf: g.playerId === room.selfId,
+      }));
   }, [view, room.selfId]);
 
   const isLocked = Boolean(view?.myGuess);
@@ -372,19 +374,19 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
     view.phase === "ROUND_REVEAL" && myRevealEntry && myRevealEntry.finalScore >= 4200
   );
 
-  // Explicit pixel dimensions matching Spec 3 (240x180 desktop, 160x120 mobile <600px)
+  // Explicit pixel dimensions matching Spec 3 (240x180 desktop, 160x120 mobile <600px) with safety caps so right controls never collide
   const mapExpanded = !isMobile && (mapHovered || mapPinned) && !mapMaximized;
   const mapWidthPx = mapMaximized
-    ? Math.min(680, viewport.w - 24)
+    ? Math.min(680, viewport.w - 72)
     : mapExpanded
-      ? Math.min(460, viewport.w - 24)
+      ? Math.min(480, viewport.w - 72)
       : isMobile
         ? 160
         : 240;
   const mapHeightPx = mapMaximized
-    ? Math.min(400, Math.max(200, viewport.h - 210))
+    ? Math.min(390, Math.max(200, viewport.h - 260))
     : mapExpanded
-      ? 290
+      ? Math.min(280, Math.max(160, viewport.h - 360))
       : isMobile
         ? 120
         : 180;
@@ -462,43 +464,52 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
     >
       <Confetti active={highPrecision} />
 
-      {/* Full-Bleed Street View OR Full Zoomable Reveal Map */}
-      {view.phase === "GUESSING" ? (
-        <LiveStreetCamera
-          lat={view.cameraCoords.lat}
-          lng={view.cameraCoords.lng}
-          round={view.round}
-          moveMode={currentMoveMode}
-          resetNonce={resetNonce}
-        />
-      ) : (
-        <div className="w-full h-full bg-[#0b0c10] pb-[76px]">
-          <AtlasTileMap
-            interactive={false}
-            selectedPin={view.myGuess}
-            targetPin={
-              view.lastReveal
-                ? {
-                    lat: view.lastReveal.target.lat,
-                    lng: view.lastReveal.target.lng,
-                    label: `${view.lastReveal.target.name}, ${view.lastReveal.target.country}`,
-                  }
-                : null
-            }
-            revealPins={revealPins}
-            heightClass="h-full"
-            resizeKey={`${view.phase}-${view.round}`}
-            className="!rounded-none !border-0"
+      {/* Full-Bleed Street View OR Full Zoomable Reveal Map (isolated z-10 so HUD stays cleanly above!) */}
+      <div className="relative z-[10] isolate w-full h-full">
+        {view.phase === "GUESSING" ? (
+          <LiveStreetCamera
+            lat={view.cameraCoords.lat}
+            lng={view.cameraCoords.lng}
+            round={view.round}
+            moveMode={currentMoveMode}
+            resetNonce={resetNonce}
           />
-        </div>
-      )}
+        ) : (
+          <div className="w-full h-full bg-[#0b0c10] pb-[84px]">
+            <AtlasTileMap
+              interactive={false}
+              selectedPin={view.myGuess}
+              targetPin={
+                view.lastReveal
+                  ? {
+                      lat: view.lastReveal.target.lat,
+                      lng: view.lastReveal.target.lng,
+                      label: `${view.lastReveal.target.name}, ${view.lastReveal.target.country}`,
+                    }
+                  : null
+              }
+              revealPins={revealPins}
+              heightClass="h-full"
+              resizeKey={`${view.phase}-${view.round}`}
+              className="!rounded-none !border-0"
+            />
+          </div>
+        )}
+      </div>
 
-      {/* Top-Left: Leave Button (with confirmation) + Return to Start */}
+      {/* Top-Left: Leave Button (with confirmation) + Return to Start + Kinetic Brand */}
       <div
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute top-3 left-3 z-30 flex items-center gap-2"
+        className="absolute top-3 left-3 z-[1100] flex flex-wrap items-center gap-2"
       >
+        <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 shadow-lg">
+          <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
+          <span className="kn-chromatic text-xs font-black tracking-wide text-white" data-text="WORLD ATLAS">
+            WORLD ATLAS
+          </span>
+        </div>
+
         <button
           type="button"
           onClick={() => {
@@ -506,10 +517,12 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             setLeaveConfirmOpen(true);
           }}
           data-testid="atlas-leave-btn"
-          className="rounded-full bg-[#e03e3e] hover:bg-[#c83232] text-white px-3.5 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-lg border border-red-300/30 transition-colors cursor-pointer"
+          className="btn fx-13 kn-btn-squish !min-h-[34px] !rounded-full !bg-[#e03e3e] hover:!bg-[#c83232] !text-white !px-3.5 !py-1 !text-xs font-extrabold shadow-lg !border !border-red-300/35 [--bink:#ef4444]"
         >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Leave</span>
+          <span className="btn-label">
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Leave</span>
+          </span>
         </button>
 
         {view.phase === "GUESSING" && (
@@ -521,14 +534,14 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             }}
             title="Return to starting point"
             aria-label="Return to starting point"
-            className="rounded-full bg-[#144119]/92 hover:bg-[#1c5924] text-white p-2 shadow-lg border border-[#4ade80]/40 transition-colors cursor-pointer"
+            className="kn-btn-glass kn-btn-squish rounded-full bg-[#144119]/92 hover:bg-[#1c5924] text-white p-2 shadow-lg border border-[#4ade80]/50"
           >
             <RotateCcw className="w-3.5 h-3.5 text-[#4ade80]" />
           </button>
         )}
 
         {view.telemetry.continent && (
-          <div className="rounded-full bg-[#144119]/95 border border-[#4ade80]/60 px-3 py-1 text-xs font-bold text-white shadow-lg">
+          <div className="kn-stagger-in rounded-full bg-[#144119]/95 border border-[#4ade80]/60 px-3 py-1 text-xs font-bold text-white shadow-lg">
             Continent: <span className="text-[#4ade80]">{view.telemetry.continent}</span>
           </div>
         )}
@@ -538,19 +551,19 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
       {activeSenderReactions.size > 0 && (
         <div
           aria-live="polite"
-          className="pointer-events-none absolute top-14 left-3 z-30 flex flex-wrap gap-2 max-w-[320px]"
+          className="pointer-events-none absolute top-14 left-3 z-[1100] flex flex-wrap gap-2 max-w-[320px]"
         >
           {Array.from(activeSenderReactions.entries()).map(([pid, item]) => {
             const theme = getCommentTheme(item.emoji);
             return (
-              <div key={`${pid}-${item.id}`} className="flex flex-col items-start gap-0.5">
+              <div key={`${pid}-${item.id}`} className="kn-stagger-in flex flex-col items-start gap-0.5">
                 <div
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border shadow-lg text-xs font-extrabold ${theme.pillClasses}`}
                 >
                   <DefaultCommentIcon label={item.emoji} className="w-3 h-3" />
                   <span>{item.emoji}</span>
                 </div>
-                <span className="rounded-md bg-black/75 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="rounded-md bg-black/80 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
                   {item.nickname}
                 </span>
               </div>
@@ -563,7 +576,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
       <div
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute top-3 right-3 z-30 flex flex-col items-end gap-1.5"
+        className="absolute top-3 right-3 z-[1100] flex flex-col items-end gap-1.5"
       >
         <div className="flex items-center gap-1.5">
           <button
@@ -572,28 +585,32 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               playSound("tap");
               setMapsModalOpen(true);
             }}
-            className="rounded-full bg-[#144119]/95 hover:bg-[#1b5723] border border-[#245734] text-white px-3 py-1 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg cursor-pointer"
+            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full bg-[#144119]/95 !border-[#4ade80]/55 text-white !px-3 !py-1 !text-xs font-bold shadow-lg [--bink:#228b3b] [--bsurf:#ffffff]"
           >
-            <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
-            <span>{view.countryFilter || REGION_LABELS[currentRegion]}</span>
-            <Pencil className="w-3 h-3 text-[#4ade80]" />
+            <span className="btn-label">
+              <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
+              <span>{view.countryFilter || REGION_LABELS[currentRegion]}</span>
+              <Pencil className="w-3 h-3 text-[#4ade80]" />
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate("/maps")}
-            className="rounded-full bg-black/75 hover:bg-black/90 border border-white/20 text-white px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1 shadow-lg cursor-pointer"
+            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full bg-black/80 !border-white/25 text-white !px-2.5 !py-1 !text-xs font-bold shadow-lg [--bink:#228b3b] [--bsurf:#ffffff]"
           >
-            <MapIcon className="w-3 h-3 text-[#4ade80]" />
-            <span>Maps</span>
+            <span className="btn-label">
+              <MapIcon className="w-3 h-3 text-[#4ade80]" />
+              <span>Maps</span>
+            </span>
           </button>
         </div>
 
         <div
           data-testid="atlas-round-badge"
-          className="rounded-2xl bg-[#144119]/95 border-2 border-[#245734] px-3.5 py-2 text-right shadow-xl min-w-[168px]"
+          className="kn-aurora rounded-2xl bg-[#144119]/95 border-2 border-[#245734] px-3.5 py-2 text-right shadow-xl min-w-[172px]"
         >
-          <div className="flex items-center justify-between gap-3 text-[11px] font-bold text-white/90">
+          <div className="relative z-10 flex items-center justify-between gap-3 text-[11px] font-bold text-white/95">
             <span>
               Round {view.round} / {view.totalRounds}
             </span>
@@ -601,8 +618,8 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               data-testid="atlas-timer"
               className={`inline-flex items-center gap-1 font-mono-tabular px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
                 secsLeft <= 10
-                  ? "bg-red-500/30 text-red-200 animate-pulse"
-                  : "bg-black/35 text-[#4ade80]"
+                  ? "bg-red-500/35 text-red-200 animate-pulse"
+                  : "kn-glow-pulse bg-black/35 !text-[#4ade80] !border-[#4ade80]/50"
               }`}
             >
               <Timer className="w-3 h-3" />
@@ -611,14 +628,14 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           </div>
 
           {view.mode === "hp_duel" ? (
-            <div className="mt-0.5 text-base font-black font-mono-tabular text-rose-300 inline-flex items-center gap-1">
+            <div className="relative z-10 mt-0.5 text-base font-black font-mono-tabular text-rose-300 inline-flex items-center gap-1">
               <Heart className="w-3.5 h-3.5 fill-rose-400/30" />
               <span>{myHp} HP</span>
             </div>
           ) : (
             <div
               data-testid="atlas-total-score"
-              className="mt-0.5 text-base font-black font-mono-tabular text-white inline-flex items-center gap-1.5"
+              className="relative z-10 mt-0.5 text-base font-black font-mono-tabular text-white inline-flex items-center gap-1.5"
             >
               <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
               <span>{myTotalScore.toLocaleString()}</span>
@@ -627,7 +644,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           )}
 
           {view.mode === "team_2v2" && view.teamScores && (
-            <div className="mt-1 pt-1 border-t border-white/15 flex items-center justify-between gap-2 text-[10px] font-bold">
+            <div className="relative z-10 mt-1 pt-1 border-t border-white/15 flex items-center justify-between gap-2 text-[10px] font-bold">
               <span className="text-emerald-300">Alpha: {view.teamScores.A}</span>
               <span className="text-sky-300">Bravo: {view.teamScores.B}</span>
             </div>
@@ -635,11 +652,11 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
         </div>
       </div>
 
-      {/* Right Side Street View Controls: Expand, Mute, Compass (always visible above Street View) */}
+      {/* Right Side Street View Controls: Expand, Mute, Compass (cleanly positioned below Round badge at top-[132px], zero collision with expanded minimap!) */}
       <div
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute right-3 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2"
+        className="absolute right-3 top-[132px] z-[1100] flex flex-col items-center gap-2"
       >
         <button
           type="button"
@@ -647,7 +664,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           title={isFullscreen ? "Exit Fullscreen" : "Expand Fullscreen"}
           aria-label={isFullscreen ? "Exit Fullscreen" : "Expand Fullscreen"}
           data-testid="atlas-expand-btn"
-          className="rounded-full w-10 h-10 bg-black/75 hover:bg-[#144119] border border-white/25 hover:border-[#4ade80] text-white flex items-center justify-center shadow-xl cursor-pointer transition-colors"
+          className="kn-btn-glass kn-btn-squish rounded-full w-10 h-10 bg-black/75 hover:bg-[#144119] border border-white/25 hover:border-[#4ade80] text-white flex items-center justify-center shadow-xl"
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
         </button>
@@ -658,7 +675,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           title={soundOn ? "Mute Audio" : "Unmute Audio"}
           aria-label={soundOn ? "Mute Audio" : "Unmute Audio"}
           data-testid="atlas-mute-btn"
-          className={`rounded-full w-10 h-10 border flex items-center justify-center shadow-xl cursor-pointer transition-colors ${
+          className={`kn-btn-glass kn-btn-squish rounded-full w-10 h-10 border flex items-center justify-center shadow-xl ${
             !soundOn
               ? "bg-rose-950/90 border-rose-400/60 text-rose-200"
               : "bg-black/75 hover:bg-[#144119] border-white/25 hover:border-[#4ade80] text-white"
@@ -677,21 +694,22 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           title="Reset compass to North"
           aria-label="Compass"
           data-testid="atlas-compass-btn"
-          className="rounded-full w-10 h-10 bg-black/75 hover:bg-[#144119] border border-white/25 hover:border-[#4ade80] text-[#4ade80] flex items-center justify-center shadow-xl cursor-pointer transition-colors"
+          className="kn-btn-glass kn-btn-squish rounded-full w-10 h-10 bg-black/75 hover:bg-[#144119] border border-white/25 hover:border-[#4ade80] text-[#4ade80] flex items-center justify-center shadow-xl"
         >
           <Compass className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Results Panel (5s overlay card cleanly positioned top-center so Guess/Hint & reveal map stay uncovered) */}
+      {/* Results Panel (5s overlay card at z-[1100] cleanly positioned top-center so Guess/Hint & reveal map stay uncovered) */}
       {view.phase === "ROUND_REVEAL" && view.lastReveal && (
         <div
           onMouseDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           data-testid="atlas-results-panel"
-          className="absolute top-14 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-24px)] max-w-lg rounded-2xl border-2 border-[#245734] bg-[#0b1b10]/94 backdrop-blur-xl p-3.5 text-white shadow-2xl space-y-2.5"
+          className="absolute top-14 left-1/2 -translate-x-1/2 z-[1100] w-[calc(100vw-24px)] max-w-lg"
         >
-          <div className="flex items-start justify-between gap-3">
+          <div className="kn-stagger-in kn-aurora rounded-2xl border-2 border-[#245734] bg-[#0b1b10]/94 backdrop-blur-xl p-3.5 text-white shadow-2xl space-y-2.5">
+          <div className="relative z-10 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#4ade80] font-bold">
                 Round {view.lastReveal.round} Result · Next round in {secsLeft}s
@@ -705,7 +723,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               <button
                 type="button"
                 onClick={() => void sendAction("next_round")}
-                className="shrink-0 rounded-xl bg-[#1d5e2a] hover:bg-[#247a35] border border-[#4ade80]/50 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+                className="kn-btn-shine kn-btn-squish shrink-0 !rounded-xl !min-h-[34px] !bg-none !bg-[#1d5e2a] hover:!bg-[#247a35] border border-[#4ade80]/50 !px-3.5 !py-1 !text-xs font-extrabold text-white"
               >
                 {view.round >= view.totalRounds ? "Finish" : "Next"}
               </button>
@@ -713,7 +731,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           </div>
 
           {myRevealEntry && (
-            <div className="rounded-xl bg-black/40 border border-[#4ade80]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="relative z-10 rounded-xl bg-black/45 border border-[#4ade80]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
                 <span className="text-white/75">Distance: </span>
                 <strong className="font-mono-tabular text-white">
@@ -732,7 +750,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           )}
 
           {view.lastReveal.closestNickname && (
-            <div className="text-[11px] text-emerald-300 font-bold flex items-center gap-1.5">
+            <div className="relative z-10 text-[11px] text-emerald-300 font-bold flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
               <span>
                 Closest: {view.lastReveal.closestNickname} (
@@ -742,7 +760,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           )}
 
           {view.lastReveal.guesses.length > 1 && (
-            <div className="grid grid-cols-2 gap-1.5 max-h-24 overflow-y-auto">
+            <div className="relative z-10 grid grid-cols-2 gap-1.5 max-h-24 overflow-y-auto">
               {view.lastReveal.guesses.map((g, idx) => (
                 <div
                   key={g.playerId}
@@ -762,16 +780,19 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               ))}
             </div>
           )}
+          </div>
         </div>
       )}
 
-      {/* Corner Guess Map (bottom-6 right-3 keeps Google Street View attribution clear!) */}
+      {/* Corner Guess Map (bottom-8 sm:right-14 right-3 keeps Google Street View controls & watermark clear!) */}
       <div
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
         onMouseEnter={() => setMapHovered(true)}
         onMouseLeave={() => setMapHovered(false)}
-        className="absolute bottom-6 right-3 z-20 flex flex-col items-end"
+        className={`absolute bottom-8 right-3 sm:right-14 z-[1100] flex flex-col items-end transition-opacity duration-200 ${
+          mapExpanded || mapMaximized || mapPinned ? "opacity-100" : "opacity-85 hover:opacity-100"
+        }`}
       >
         {view.phase === "GUESSING" && mapCollapsed ? (
           <button
@@ -875,7 +896,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             data-testid="atlas-guess-btn"
             className={`flex-1 rounded-xl min-h-[38px] py-1.5 px-3 text-xs sm:text-sm font-extrabold border transition-all ${
               draftPin && !isLocked && view.phase === "GUESSING"
-                ? "bg-[#1d5e2a] hover:bg-[#247a35] text-white border-[#4ade80]/60 shadow-lg cursor-pointer"
+                ? "kn-btn-shine kn-btn-squish !min-h-[38px] !rounded-xl !bg-none bg-[#1d5e2a] hover:bg-[#247a35] text-white border-[#4ade80]/60 shadow-lg cursor-pointer"
                 : "bg-[#242731]/80 text-white/45 border-white/15 cursor-not-allowed"
             }`}
           >
@@ -896,7 +917,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               className={`rounded-xl min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-extrabold border inline-flex items-center gap-1 transition-all ${
                 view.usedHint
                   ? "bg-black/60 border-white/15 text-white/45 cursor-not-allowed"
-                  : "bg-[#1d5e2a] hover:bg-[#247a35] text-white border-[#4ade80]/50 shadow-lg cursor-pointer"
+                  : "kn-btn-squish bg-[#1d5e2a] hover:bg-[#247a35] text-white border-[#4ade80]/50 shadow-lg cursor-pointer"
               }`}
             >
               {view.usedHint ? (
@@ -921,7 +942,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
 
       {/* Leave Confirmation Dialog */}
       {leaveConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[1200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-2xl border-2 border-[#245734] bg-[#0a2111] text-white p-5 space-y-4 shadow-2xl">
             <h3 className="text-base font-black">Leave World Atlas Round?</h3>
             <p className="text-xs text-white/75">
@@ -962,7 +983,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
         <div
           onMouseDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-[1200] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
         >
           <div className="w-full max-w-3xl max-h-full overflow-y-auto rounded-2xl border-2 border-[#245734] bg-[#0a2111]/96 text-white shadow-2xl p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3">

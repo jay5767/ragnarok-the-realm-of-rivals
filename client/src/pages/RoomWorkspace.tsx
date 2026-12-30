@@ -1,6 +1,10 @@
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+
+const AtlasDropLobby = lazy(() =>
+  import("../games/atlasdrop/AtlasDropLobby").then((m) => ({ default: m.AtlasDropLobby }))
+);
 import { QRCodeSVG } from "qrcode.react";
 import {
   Check,
@@ -508,6 +512,45 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
         </div>
         <LiveGameChat room={room} />
       </div>
+    );
+  }
+
+  // LOBBY — Dedicated WorldGuessr-style atmospheric lobby for Atlas Drop ONLY
+  if (currentGame.id === "atlas-drop") {
+    return (
+      <>
+        <Suspense
+          fallback={
+            <div className="min-h-[calc(100vh-64px)] bg-[#07140b] flex items-center justify-center">
+              <HelixLoader />
+            </div>
+          }
+        >
+          <AtlasDropLobby
+            room={room}
+            currentGame={currentGame}
+            isHost={isHost}
+            startDisabledReason={startDisabledReason}
+            onStart={() => void handleStart()}
+            onUpdateSettings={async (patch) => {
+              const res = await updateSettings(patch);
+              if (!res.ok) showToast(res.error, "error");
+            }}
+            onLeave={() => void handleLeave()}
+            onOpenHowTo={() => setHowToOpen(true)}
+            onSwitchGame={async (gid) => {
+              const res = await selectGame(gid);
+              if (!res.ok) showToast(res.error, "error");
+            }}
+          />
+        </Suspense>
+        <HowToPlayModal
+          open={howToOpen}
+          onClose={() => setHowToOpen(false)}
+          gameName={currentGame.name}
+          info={currentGame.howToPlay}
+        />
+      </>
     );
   }
 

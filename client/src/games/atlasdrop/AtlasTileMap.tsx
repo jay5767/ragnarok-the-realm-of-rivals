@@ -23,7 +23,7 @@ function makePinIcon(color: string, label?: string, isTarget = false) {
   const size = isTarget ? 18 : 14;
   const ring = isTarget ? "#ffffff" : "#0e0e10";
   const badge = label
-    ? `<div style="position:absolute;left:50%;bottom:${size + 6}px;transform:translateX(-50%);background:rgba(14,14,16,0.92);color:#fff;padding:2px 7px;border-radius:9999px;font-size:10px;font-weight:700;white-space:nowrap;border:1px solid ${color};box-shadow:0 2px 8px rgba(0,0,0,0.45);">${label}</div>`
+    ? `<div style="position:absolute;left:50%;bottom:${size + 6}px;transform:translateX(-50%);background:rgba(14,14,16,0.92);color:#fff;padding:2px 7px;border-radius:9999px;font-size:10px;font-weight:700;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;border:1px solid ${color};box-shadow:0 2px 8px rgba(0,0,0,0.45);">${label}</div>`
     : "";
   return L.divIcon({
     className: "",
@@ -73,24 +73,24 @@ export function AtlasTileMap({
 
     L.control.attribution({ prefix: false, position: "bottomright" }).addTo(map);
 
-    const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      minZoom: 1,
-      maxZoom: 10,
-      attribution: "&copy; OpenStreetMap",
-    }).addTo(map);
+    const primaryLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      {
+        minZoom: 1,
+        maxZoom: 10,
+        attribution: "Tiles &copy; Esri",
+      }
+    ).addTo(map);
 
     let switchedToFallback = false;
-    osmLayer.on("tileerror", () => {
+    primaryLayer.on("tileerror", () => {
       if (switchedToFallback) return;
       switchedToFallback = true;
-      L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-        {
-          minZoom: 1,
-          maxZoom: 10,
-          attribution: "Tiles &copy; Esri",
-        }
-      ).addTo(map);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        minZoom: 1,
+        maxZoom: 10,
+        attribution: "&copy; OpenStreetMap",
+      }).addTo(map);
     });
 
     const group = L.layerGroup().addTo(map);
@@ -194,7 +194,7 @@ export function AtlasTileMap({
       if (lastRevealKeyRef.current !== revealKey) {
         lastRevealKeyRef.current = revealKey;
         if (boundsPoints.length >= 2) {
-          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [44, 44], maxZoom: 6 });
+          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [76, 76], maxZoom: 5 });
         } else {
           map.setView(targetLatLng, 4);
         }
@@ -256,7 +256,7 @@ export function AtlasTileMap({
 
   return (
     <div
-      className={`atlas-tile-map relative overflow-hidden rounded-lg border border-white/20 bg-[#aad3df] ${
+      className={`atlas-tile-map relative isolate overflow-hidden rounded-lg border border-white/20 bg-[#96d8ee] ${
         widthPx || heightPx ? "" : `w-full ${heightClass}`
       } ${className}`}
       style={{
