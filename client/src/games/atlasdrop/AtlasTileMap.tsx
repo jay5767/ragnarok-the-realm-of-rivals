@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { RotateCcw } from "lucide-react";
 import type { GeoPinMarker } from "../geo/WorldGeoMap";
+import { googleTileScale, preloadWorldMapTiles } from "./atlasPreload";
 
 interface AtlasTileMapProps {
   interactive?: boolean;
@@ -63,14 +64,26 @@ export function AtlasTileMap({
   const justDraggedRef = useRef<number>(0);
 
   useEffect(() => {
+    void preloadWorldMapTiles();
+  }, []);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el || mapRef.current) return;
 
+    const initialZoom =
+      widthPx && widthPx <= 190 ? 0 : widthPx && widthPx <= 280 ? 0.5 : 1.25;
+
     const map = L.map(el, {
-      center: [20, 0],
-      zoom: 1,
-      minZoom: 1,
+      center: [22, 8],
+      zoom: initialZoom,
+      minZoom: 0,
       maxZoom: 10,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      wheelDebounceTime: 40,
+      wheelPxPerZoomLevel: 85,
+      preferCanvas: true,
       zoomControl: true,
       worldCopyJump: true,
       attributionControl: false,
@@ -80,24 +93,36 @@ export function AtlasTileMap({
 
     L.control.attribution({ prefix: false, position: "bottomright" }).addTo(map);
 
-    const primaryLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      minZoom: 1,
-      maxZoom: 10,
-      attribution: "&copy; OpenStreetMap",
-    }).addTo(map);
+    const tileScale = googleTileScale();
+    const primaryLayer = L.tileLayer(
+      `https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=en&scale=${tileScale}`,
+      {
+        subdomains: ["0", "1", "2", "3"],
+        minZoom: 0,
+        maxZoom: 10,
+        keepBuffer: 4,
+        crossOrigin: "anonymous",
+        attribution: "&copy; Google",
+      }
+    ).addTo(map);
+
+    primaryLayer.on("tileloadstart", (ev: L.TileEvent) => {
+      if (ev.tile && ev.tile.tagName === "IMG") {
+        (ev.tile as HTMLImageElement).decoding = "async";
+      }
+    });
 
     let switchedToFallback = false;
     primaryLayer.on("tileerror", () => {
       if (switchedToFallback) return;
       switchedToFallback = true;
-      L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-        {
-          minZoom: 1,
-          maxZoom: 10,
-          attribution: "Tiles &copy; Esri",
-        }
-      ).addTo(map);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        subdomains: "abcd",
+        minZoom: 0,
+        maxZoom: 10,
+        keepBuffer: 4,
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+      }).addTo(map);
     });
 
     const group = L.layerGroup().addTo(map);
@@ -296,12 +321,14 @@ export function AtlasTileMap({
     const map = mapRef.current;
     if (!map) return;
     map.invalidateSize({ animate: false });
-    map.setView([20, 0], 1, { animate: true });
+    const resetZoom =
+      widthPx && widthPx <= 190 ? 0 : widthPx && widthPx <= 280 ? 0.5 : 1.25;
+    map.setView([22, 8], resetZoom, { animate: true });
   };
 
   return (
     <div
-      className={`atlas-tile-map relative isolate overflow-hidden rounded-lg border border-white/20 bg-[#96d8ee] ${
+      className={`atlas-tile-map relative isolate overflow-hidden rounded-lg border border-white/20 bg-[#77d1f6] ${
         widthPx || heightPx ? "" : `w-full ${heightClass}`
       } ${className}`}
       style={{
@@ -313,7 +340,7 @@ export function AtlasTileMap({
         .atlas-tile-map .leaflet-container {
           width: 100%;
           height: 100%;
-          background: #aad3df;
+          background: #77d1f6;
           font-family: inherit;
         }
         .atlas-tile-map .leaflet-tile-pane img.leaflet-tile {

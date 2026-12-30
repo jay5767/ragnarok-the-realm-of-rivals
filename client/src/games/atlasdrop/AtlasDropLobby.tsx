@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Check,
@@ -23,6 +23,7 @@ import { useToast } from "../../components/Toast";
 import { useSound } from "../../context/SoundContext";
 import { PlayerAvatar } from "../../components/PlayerAvatar";
 import { HelixLoader } from "../../components/HelixLoader";
+import { preloadWorldMapTiles } from "./atlasPreload";
 
 interface AtlasDropLobbyProps {
   room: RoomSnapshot;
@@ -84,6 +85,10 @@ export function AtlasDropLobby({
   const { playSound } = useSound();
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
   const [switchOpen, setSwitchOpen] = useState(false);
+
+  useEffect(() => {
+    void preloadWorldMapTiles();
+  }, []);
 
   const mode = String(room.settings.mode || "points");
   const region = String(room.settings.region || "world");

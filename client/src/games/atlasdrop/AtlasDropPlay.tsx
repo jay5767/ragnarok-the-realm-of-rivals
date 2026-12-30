@@ -28,6 +28,7 @@ import {
 import type { GamePlayProps } from "../../registry/GameRegistry";
 import type { GeoPinMarker } from "../geo/WorldGeoMap";
 import { AtlasTileMap } from "./AtlasTileMap";
+import { preloadWorldMapTiles } from "./atlasPreload";
 import { LiveStreetCamera } from "./LiveStreetCamera";
 import { WorldAtlasChatBox } from "./WorldAtlasChatBox";
 import { useSound } from "../../context/SoundContext";
@@ -237,6 +238,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const [mapRestoreNonce, setMapRestoreNonce] = useState(0);
 
   // Controls & modals
+  const [compassNonce, setCompassNonce] = useState(0);
   const [resetNonce, setResetNonce] = useState(0);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [mapsModalOpen, setMapsModalOpen] = useState(false);
@@ -253,6 +255,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const autoSubmittedRoundRef = useRef<number>(0);
 
   useEffect(() => {
+    void preloadWorldMapTiles();
     const onResize = () => {
       setViewport({ w: window.innerWidth, h: window.innerHeight });
     };
@@ -480,6 +483,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             lng={view.cameraCoords.lng}
             round={view.round}
             moveMode={currentMoveMode}
+            compassNonce={compassNonce}
             resetNonce={resetNonce}
           />
         ) : (
@@ -696,7 +700,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
           type="button"
           onClick={() => {
             playSound("tap");
-            setResetNonce((n) => n + 1);
+            setCompassNonce((n) => n + 1);
             showToast("Compass reset to North", "info");
           }}
           title="Reset compass to North"

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { Camera, ChevronLeft, ChevronRight, Compass, Lock, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { FastStreetViewCanvas } from "./FastStreetViewCanvas";
 
 interface LiveStreetCameraProps {
   lat: number;
   lng: number;
   round: number;
   moveMode?: "moving" | "no_move" | "nmpz";
+  compassNonce?: number;
   resetNonce?: number;
   className?: string;
 }
@@ -21,6 +23,7 @@ export function LiveStreetCamera({
   lng,
   round,
   moveMode = "moving",
+  compassNonce = 0,
   resetNonce = 0,
   className = "",
 }: LiveStreetCameraProps) {
@@ -28,6 +31,7 @@ export function LiveStreetCamera({
   const [photos, setPhotos] = useState<ReconPhoto[]>([]);
   const [photoIdx, setPhotoIdx] = useState(0);
   const [loading, setLoading] = useState(!BAKED_MAPS_KEY);
+  const [useEmbedFallback, setUseEmbedFallback] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [zoom, setZoom] = useState(1.12);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -35,6 +39,7 @@ export function LiveStreetCamera({
   const dragRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
 
   useEffect(() => {
+    setUseEmbedFallback(false);
     setIframeLoaded(false);
     const fallback = window.setTimeout(() => setIframeLoaded(true), 2600);
     return () => window.clearTimeout(fallback);
@@ -132,8 +137,30 @@ export function LiveStreetCamera({
     setZoom((z) => Math.max(1, Math.min(2.8, Number((z + delta).toFixed(2)))));
   };
 
+  if (!useEmbedFallback) {
+    return (
+      <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>
+        <FastStreetViewCanvas
+          lat={lat}
+          lng={lng}
+          round={round}
+          moveMode={moveMode}
+          compassNonce={compassNonce}
+          resetNonce={resetNonce}
+          onFallbackToEmbed={() => setUseEmbedFallback(true)}
+        />
+        {moveMode !== "moving" && (
+          <div className="absolute top-14 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3 py-1 text-[11px] font-bold text-amber-300 pointer-events-none">
+            <Lock className="w-3 h-3" />
+            <span>{moveMode === "nmpz" ? "NMPZ (Camera Locked)" : "No Move"}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (mapsKey) {
-    const combinedNonce = reloadNonce + resetNonce;
+    const combinedNonce = reloadNonce + resetNonce + compassNonce;
     const paramOrder =
       combinedNonce % 2 === 0
         ? "heading=0&pitch=0&fov=100&language=en"
