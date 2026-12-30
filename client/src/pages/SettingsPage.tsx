@@ -153,14 +153,21 @@ export function SettingsPage() {
     }
     setSavingAccount(true);
     try {
+      const targetAvatar = nextAvatar ?? avatarKey;
       const res = await apiFetch("/api/profile", {
-        method: "PUT",
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName: cleanName,
-          avatarKey: nextAvatar ?? avatarKey,
+          avatarKey: targetAvatar,
         }),
       });
       if (res.ok) {
+        try {
+          localStorage.setItem("ctp-last-avatar", targetAvatar);
+        } catch {
+          // ignore storage errors
+        }
         await refreshAuth();
         playSound("success");
         showToast("Account settings saved.", "success");

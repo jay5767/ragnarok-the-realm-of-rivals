@@ -34,7 +34,7 @@ export function JoinRoomPage() {
   const { code: routeCode } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const { room, connected, joinRoom, reconnectRoom } = useSocket();
-  const { user } = useAuth();
+  const { user, syncAvatar } = useAuth();
 
   const normalizedRouteCode = routeCode ? normalizeRoomCode(routeCode) : "";
   const [nickname, setNickname] = useState(
@@ -49,7 +49,7 @@ export function JoinRoomPage() {
     if (!nickname.trim() && user?.displayName) {
       setNickname(user.displayName);
     }
-    if (!localStorage.getItem(LAST_AVATAR_KEY) && user?.avatarKey) {
+    if (user?.avatarKey) {
       setAvatarId(sanitizeAvatarId(user.avatarKey));
     }
   }, [user]);
@@ -374,7 +374,10 @@ export function JoinRoomPage() {
                   </div>
                   <AvatarPicker
                     value={avatarId}
-                    onChange={setAvatarId}
+                    onChange={(id) => {
+                      setAvatarId(id);
+                      void syncAvatar(id);
+                    }}
                     initialsPreview={getInitials(nickname || "Player")}
                   />
                 </div>

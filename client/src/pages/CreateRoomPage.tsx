@@ -28,7 +28,7 @@ export function CreateRoomPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { createRoom } = useSocket();
-  const { user } = useAuth();
+  const { user, syncAvatar } = useAuth();
 
   const [games, setGames] = useState<GameMeta[]>(DEFAULT_ENABLED_GAMES);
   const initialGame = searchParams.get("game") || DEFAULT_ENABLED_GAMES[0]?.id || "imposter";
@@ -45,7 +45,7 @@ export function CreateRoomPage() {
     if (!nickname.trim() && user?.displayName) {
       setNickname(user.displayName);
     }
-    if (!localStorage.getItem(LAST_AVATAR_KEY) && user?.avatarKey) {
+    if (user?.avatarKey) {
       setAvatarId(sanitizeAvatarId(user.avatarKey));
     }
   }, [user]);
@@ -231,7 +231,10 @@ export function CreateRoomPage() {
                   </div>
                   <AvatarPicker
                     value={avatarId}
-                    onChange={setAvatarId}
+                    onChange={(id) => {
+                      setAvatarId(id);
+                      void syncAvatar(id);
+                    }}
                     initialsPreview={getInitials(nickname || "Host")}
                   />
                 </div>

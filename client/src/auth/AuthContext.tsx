@@ -28,6 +28,7 @@ interface AuthContextValue {
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  syncAvatar: (avatarKey: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -87,6 +88,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await refreshAuth();
   }, [apiFetch, refreshAuth]);
 
+  const syncAvatar = useCallback(
+    async (avatarKey: string) => {
+      try {
+        localStorage.setItem("ctp-last-avatar", avatarKey);
+      } catch {
+        // ignore storage errors
+      }
+      if (!user) return;
+      setUser((prev) => (prev ? { ...prev, avatarKey } : prev));
+      try {
+        const res = await apiFetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ avatarKey }),
+        });
+        if (res.ok) {
+          await refreshAuth();
+        }
+      } catch {
+        // ignore transient network errors
+      }
+    },
+    [apiFetch, refreshAuth, user]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -100,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshAuth,
         logout,
         apiFetch,
+        syncAvatar,
       }}
     >
       {children}

@@ -127,6 +127,11 @@ export function ProfilePage() {
       });
       if (res.ok) {
         setDisplayName(displayName.trim());
+        try {
+          localStorage.setItem("ctp-last-avatar", avatarKey);
+        } catch {
+          // ignore storage errors
+        }
         setStatusMsg({ type: "ok", text: "Profile updated." });
         await refreshAuth();
       } else {

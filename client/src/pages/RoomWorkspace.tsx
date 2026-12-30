@@ -50,7 +50,7 @@ interface RoomWorkspaceProps {
 
 export function RoomWorkspace({ room }: RoomWorkspaceProps) {
   const navigate = useNavigate();
-  const { user, apiFetch } = useAuth();
+  const { user, apiFetch, syncAvatar } = useAuth();
   const { theme } = useTheme();
   const { showToast } = useToast();
   const { playSound } = useSound();
@@ -902,6 +902,7 @@ export function RoomWorkspace({ room }: RoomWorkspaceProps) {
                     if (!res.ok) {
                       showToast(res.error, "error");
                     } else {
+                      void syncAvatar(id);
                       setAvatarPickerOpen(false);
                     }
                   }}
