@@ -655,7 +655,8 @@
   background: var(--surface);
 }
 .sw-11 input:checked + .track .thumb {
-  background: var(--primary);
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 25, 30, 0.32);
 }
 [data-theme="dark"] .sw-11 .track {
   background: #18181b;
@@ -673,7 +674,8 @@
   background: #18181b;
 }
 [data-theme="dark"] .sw-11 input:checked + .track .thumb {
-  background: var(--primary);
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
 }
 
 /* Bracketed (fx-19) & Spotlight (fx-93) button effects */
