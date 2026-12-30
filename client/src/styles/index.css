@@ -679,6 +679,7 @@
 }
 
 /* Bracketed (fx-19) & Spotlight (fx-93) button effects */
+@layer components {
 .btn {
   --primary: #f4ff2b;
   --bink: var(--text);
@@ -842,6 +843,7 @@
 .btn:disabled::before,
 .btn:disabled::after {
   animation: none !important;
+}
 }
 
 @media (prefers-reduced-motion: reduce) {
