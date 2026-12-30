@@ -232,13 +232,19 @@ export function WorldAtlasChatBox({
             data-testid="atlas-mic-btn"
             title={`Hold to Talk (${shortcuts.pushToTalk})`}
             aria-label="Hold to Talk"
-            className={`kn-btn-squish inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-extrabold shadow-xl backdrop-blur-md transition-colors cursor-pointer select-none touch-none ${
+            className={`talk kn-btn-squish inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-extrabold shadow-xl backdrop-blur-md transition-colors cursor-pointer select-none touch-none ${
               !muted
-                ? "bg-[#144119]/95 border-[#4ade80] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,0.3)]"
+                ? "live bg-[#144119]/95 border-[#4ade80] text-[#4ade80] shadow-[0_0_16px_rgba(74,222,128,0.3)]"
                 : "bg-amber-950/90 border-amber-400/60 text-amber-200 hover:border-amber-300"
             }`}
           >
             <Radio className={`w-3.5 h-3.5 ${!muted ? "animate-pulse" : ""}`} />
+            <span className="talk-wave" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
             <span className="hidden sm:inline">
               {!muted ? "Talking..." : `Hold PTT (${shortcuts.pushToTalk})`}
             </span>

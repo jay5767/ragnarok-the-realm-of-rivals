@@ -1516,3 +1516,30 @@ html[data-performance-mode="true"] .group:hover .group-hover\:scale-105,
 html[data-performance-mode="true"] .group:hover .group-hover\:translate-x-2 {
   transform: none !important;
 }
+
+/* Push-to-Talk voice wave animation */
+.talk-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.talk-wave i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: scaleY(0.12);
+  transition: transform .4s cubic-bezier(.34,1.56,.64,1);
+}
+.talk.live .talk-wave i {
+  animation: talk-bar .42s ease-in-out infinite alternate;
+}
+.talk.live .talk-wave i:nth-child(2) { animation-delay: .12s; }
+.talk.live .talk-wave i:nth-child(3) { animation-duration: .28s; }
+.talk.live .talk-wave i:nth-child(4) { animation-delay: .18s; }
+@keyframes talk-bar {
+  from { transform: scaleY(0.18); }
+  to   { transform: scaleY(1); }
+}

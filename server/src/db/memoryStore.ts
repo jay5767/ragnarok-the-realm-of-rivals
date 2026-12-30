@@ -51,8 +51,6 @@ import type {
   VoiceChannelVisibility,
 } from "./types.js";
 
-const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
-
 export class MemoryDataStore implements IDataStore {
   private users = new Map<string, UserRecord>();
   private sessions = new Map<string, SessionRecord>();
@@ -524,7 +522,6 @@ export class MemoryDataStore implements IDataStore {
       createdAt: new Date().toISOString(),
     };
     this.appDownloads.unshift(rec);
-    if (this.appDownloads.length > 500) this.appDownloads.length = 500;
     return rec;
   }
 

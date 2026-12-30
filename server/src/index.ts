@@ -73,9 +73,6 @@ export function createAppServer() {
     .init()
     .then(() => console.log(`DataStore initialized (${storageMode})`))
     .catch((err) => console.error("DataStore init error:", err));
-  const retentionTimer = setInterval(() => {
-    void dataStore.pruneOldLogs().catch(() => {});
-  }, 12 * 3600 * 1000);
 
   const registry = new GameRegistry();
   registerAllServerGames(registry);
@@ -1628,7 +1625,6 @@ export function createAppServer() {
     close: () => {
       clearInterval(tickTimer);
       clearInterval(footballTickTimer);
-      clearInterval(retentionTimer);
       io.close();
       httpServer.close();
     },

@@ -75,6 +75,8 @@ export function RoomSocialDock({
     joinChannel,
     leaveChannel,
     toggleMute,
+    setMicrophoneEnabled,
+    shortcuts,
     toggleDeafen,
     setSettingsOpen,
   } = useVoice();
@@ -394,18 +396,42 @@ export function RoomSocialDock({
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => void toggleMute()}
-                          className={`px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition ${
-                            muted
-                              ? "border-red-400/50 bg-red-500/20 text-red-200"
-                              : "border-white/15 bg-white/10 text-white hover:bg-white/15"
-                          }`}
-                        >
-                          {muted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-emerald-400" />}
-                          {muted ? "Unmute" : "Mute"}
-                        </button>
+                        {shortcuts.pttEnabled ? (
+                          <button
+                            type="button"
+                            onPointerDown={() => void setMicrophoneEnabled(true)}
+                            onPointerUp={() => void setMicrophoneEnabled(false)}
+                            onPointerLeave={() => void setMicrophoneEnabled(false)}
+                            onPointerCancel={() => void setMicrophoneEnabled(false)}
+                            className={`talk px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition select-none touch-none ${
+                              !muted
+                                ? "live border-emerald-400/60 bg-emerald-500/20 text-emerald-300"
+                                : "border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                            }`}
+                          >
+                            <Mic className="w-3.5 h-3.5" />
+                            <span className="talk-wave" aria-hidden="true">
+                              <i />
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                            {!muted ? "Talking..." : `Hold PTT (${shortcuts.pushToTalk})`}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void toggleMute()}
+                            className={`px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                              muted
+                                ? "border-red-400/50 bg-red-500/20 text-red-200"
+                                : "border-white/15 bg-white/10 text-white hover:bg-white/15"
+                            }`}
+                          >
+                            {muted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5 text-emerald-400" />}
+                            {muted ? "Unmute" : "Mute"}
+                          </button>
+                        )}
 
                         <button
                           type="button"

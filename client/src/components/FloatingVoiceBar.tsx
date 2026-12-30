@@ -31,6 +31,8 @@ export function FloatingVoiceBar() {
     setParticipantVolume,
     toggleLocalMute,
     toggleMute,
+    setMicrophoneEnabled,
+    shortcuts,
     toggleDeafen,
     leaveChannel,
     setSettingsOpen,
@@ -191,19 +193,45 @@ export function FloatingVoiceBar() {
 
         {/* Controls */}
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => void toggleMute()}
-            className={`p-2 rounded-xl border transition ${
-              muted
-                ? "border-red-400/50 bg-red-500/20 text-red-200"
-                : "border-[var(--border)] dark:border-white/10 bg-white/5 text-white hover:bg-white/10"
-            }`}
-            title={muted ? "Unmute Microphone" : "Mute Microphone"}
-            aria-label={muted ? "Unmute Microphone" : "Mute Microphone"}
-          >
-            {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-emerald-400" />}
-          </button>
+          {shortcuts.pttEnabled ? (
+            <button
+              type="button"
+              onPointerDown={() => void setMicrophoneEnabled(true)}
+              onPointerUp={() => void setMicrophoneEnabled(false)}
+              onPointerLeave={() => void setMicrophoneEnabled(false)}
+              onPointerCancel={() => void setMicrophoneEnabled(false)}
+              className={`talk px-2.5 py-1.5 rounded-xl border inline-flex items-center gap-1.5 text-[11px] font-bold transition select-none touch-none ${
+                !muted
+                  ? "live border-emerald-400/60 bg-emerald-500/20 text-emerald-300"
+                  : "border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+              }`}
+              title={`Hold to Talk (${shortcuts.pushToTalk})`}
+              aria-label={`Hold to Talk (${shortcuts.pushToTalk})`}
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span className="talk-wave" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="hidden sm:inline">{!muted ? "Live" : "PTT"}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void toggleMute()}
+              className={`p-2 rounded-xl border transition ${
+                muted
+                  ? "border-red-400/50 bg-red-500/20 text-red-200"
+                  : "border-[var(--border)] dark:border-white/10 bg-white/5 text-white hover:bg-white/10"
+              }`}
+              title={muted ? "Unmute Microphone" : "Mute Microphone"}
+              aria-label={muted ? "Unmute Microphone" : "Mute Microphone"}
+            >
+              {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-emerald-400" />}
+            </button>
+          )}
 
           <button
             type="button"

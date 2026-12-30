@@ -121,6 +121,8 @@ export function VoiceChannelsPage() {
     joinChannel,
     leaveChannel,
     toggleMute,
+    setMicrophoneEnabled,
+    shortcuts,
     toggleDeafen,
     setSettingsOpen,
   } = useVoice();
@@ -983,17 +985,41 @@ export function VoiceChannelsPage() {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    disabled={!activeChannel}
-                    onClick={() => void toggleMute()}
-                    className={`p-1.5 rounded-lg transition disabled:opacity-40 ${
-                      muted ? "bg-red-500/20 text-red-300" : "hover:bg-white/10 text-[var(--text)] dark:text-white/80"
-                    }`}
-                    title={muted ? "Unmute" : "Mute"}
-                  >
-                    {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                  </button>
+                  {activeChannel && shortcuts.pttEnabled ? (
+                    <button
+                      type="button"
+                      onPointerDown={() => void setMicrophoneEnabled(true)}
+                      onPointerUp={() => void setMicrophoneEnabled(false)}
+                      onPointerLeave={() => void setMicrophoneEnabled(false)}
+                      onPointerCancel={() => void setMicrophoneEnabled(false)}
+                      className={`talk px-2 py-1 rounded-lg border inline-flex items-center gap-1.5 text-[11px] font-bold transition select-none touch-none ${
+                        !muted
+                          ? "live border-emerald-400/60 bg-emerald-500/20 text-emerald-300"
+                          : "border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                      }`}
+                      title={`Hold to Talk (${shortcuts.pushToTalk})`}
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      <span className="talk-wave" aria-hidden="true">
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!activeChannel}
+                      onClick={() => void toggleMute()}
+                      className={`p-1.5 rounded-lg transition disabled:opacity-40 ${
+                        muted ? "bg-red-500/20 text-red-300" : "hover:bg-white/10 text-[var(--text)] dark:text-white/80"
+                      }`}
+                      title={muted ? "Unmute" : "Mute"}
+                    >
+                      {muted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={!activeChannel}

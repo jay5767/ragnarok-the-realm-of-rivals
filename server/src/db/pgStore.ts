@@ -319,7 +319,7 @@ export class PgDataStore implements IDataStore {
   }
 
   async listLoginEvents(filters?: { method?: string; result?: string; date?: string }): Promise<LoginEventRecord[]> {
-    const res = await this.pool.query(`SELECT * FROM login_events ORDER BY created_at DESC LIMIT 500`);
+    const res = await this.pool.query(`SELECT * FROM login_events ORDER BY created_at DESC`);
     return res.rows
       .map((r) => ({
         id: r.id,
@@ -396,10 +396,10 @@ export class PgDataStore implements IDataStore {
   async listMatches(userId?: string): Promise<MatchRecord[]> {
     const res = userId
       ? await this.pool.query(
-          `SELECT DISTINCT m.* FROM matches m JOIN match_players mp ON mp.match_id = m.id WHERE mp.user_id = $1 ORDER BY m.ended_at DESC LIMIT 200`,
+          `SELECT DISTINCT m.* FROM matches m JOIN match_players mp ON mp.match_id = m.id WHERE mp.user_id = $1 ORDER BY m.ended_at DESC`,
           [userId]
         )
-      : await this.pool.query(`SELECT * FROM matches ORDER BY ended_at DESC LIMIT 200`);
+      : await this.pool.query(`SELECT * FROM matches ORDER BY ended_at DESC`);
     const out: MatchRecord[] = [];
     for (const r of res.rows) {
       const mpRes = await this.pool.query(`SELECT * FROM match_players WHERE match_id = $1`, [r.id]);
@@ -472,7 +472,7 @@ export class PgDataStore implements IDataStore {
   }
 
   async listFeedback(filters?: { status?: string; category?: string }): Promise<FeedbackRecord[]> {
-    const res = await this.pool.query(`SELECT * FROM feedback ORDER BY created_at DESC LIMIT 500`);
+    const res = await this.pool.query(`SELECT * FROM feedback ORDER BY created_at DESC`);
     return res.rows
       .map((r) => ({
         id: r.id,
@@ -552,7 +552,7 @@ export class PgDataStore implements IDataStore {
 
   async listAdminAudit(): Promise<AdminAuditRecord[]> {
     const res = await this.pool.query(
-      `SELECT * FROM admin_audit ORDER BY created_at DESC LIMIT 2000`
+      `SELECT * FROM admin_audit ORDER BY created_at DESC`
     );
     return res.rows.map((r) => ({
       id: r.id,
@@ -604,10 +604,10 @@ export class PgDataStore implements IDataStore {
   async listAppDownloads(filters?: { platform?: string }): Promise<AppDownloadRecord[]> {
     const res = filters?.platform
       ? await this.pool.query(
-          `SELECT * FROM app_downloads WHERE platform = $1 ORDER BY created_at DESC LIMIT 500`,
+          `SELECT * FROM app_downloads WHERE platform = $1 ORDER BY created_at DESC`,
           [filters.platform]
         )
-      : await this.pool.query(`SELECT * FROM app_downloads ORDER BY created_at DESC LIMIT 500`);
+      : await this.pool.query(`SELECT * FROM app_downloads ORDER BY created_at DESC`);
     return res.rows.map((r) => ({
       id: String(r.id),
       userId: r.user_id ? String(r.user_id) : null,
@@ -680,10 +680,10 @@ export class PgDataStore implements IDataStore {
     const q = search?.trim();
     const res = q
       ? await this.pool.query(
-          `SELECT * FROM guests WHERE guest_name ILIKE $1 OR ip_masked ILIKE $1 ORDER BY last_seen_at DESC LIMIT 500`,
+          `SELECT * FROM guests WHERE guest_name ILIKE $1 OR ip_masked ILIKE $1 ORDER BY last_seen_at DESC`,
           [`%${q}%`]
         )
-      : await this.pool.query(`SELECT * FROM guests ORDER BY last_seen_at DESC LIMIT 500`);
+      : await this.pool.query(`SELECT * FROM guests ORDER BY last_seen_at DESC`);
     return res.rows.map((r) => this.mapGuest(r));
   }
 
