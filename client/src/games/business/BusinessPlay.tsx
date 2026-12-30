@@ -717,18 +717,17 @@ export function BusinessPlay({ room, sendAction }: GamePlayProps) {
     const rent = game?.lastRentPaid;
     if (!rent || lastRentPaidIdRef.current === rent.id) return;
     const ageMs = Math.max(0, getServerNow() - rent.at);
-    if (ageMs > 7000) {
+    if (ageMs > 30_000) {
       lastRentPaidIdRef.current = rent.id;
       return;
     }
     lastRentPaidIdRef.current = rent.id;
     setRentPaidBanner(rent);
     playSoundRef.current("notify");
-    const remainMs = Math.max(3000, 5500 - ageMs);
     const timer = window.setTimeout(() => {
       transientTimersRef.current.delete(timer);
       setRentPaidBanner((cur) => (cur?.id === rent.id ? null : cur));
-    }, remainMs);
+    }, 8000);
     transientTimersRef.current.add(timer);
   }, [game?.lastRentPaid?.id, effectiveAnimatingMove, getServerNow]);
 
@@ -1542,7 +1541,7 @@ export function BusinessPlay({ room, sendAction }: GamePlayProps) {
                         />
                       </motion.div>
                     )}
-                    {rentPaidBanner && !effectiveAnimatingMove && (
+                    {rentPaidBanner && (
                       <motion.div
                         key={rentPaidBanner.id}
                         data-testid="rent-paid-banner"
@@ -1589,7 +1588,7 @@ export function BusinessPlay({ room, sendAction }: GamePlayProps) {
                           <motion.div
                             initial={{ scaleX: 1 }}
                             animate={{ scaleX: 0 }}
-                            transition={{ duration: 5.5, ease: "linear" }}
+                            transition={{ duration: 8, ease: "linear" }}
                             style={{ transformOrigin: "left center" }}
                             className="h-0.5 w-full bg-emerald-400"
                           />
