@@ -109,6 +109,8 @@ export function AtlasTileMap({
       `https://mt{s}.google.com/vt/lyrs=${mapLayerStyle}&x={x}&y={y}&z={z}&hl=en&scale=${tileScale}`,
       {
         subdomains: ["0", "1", "2", "3"],
+        tileSize: 256,
+        detectRetina: false,
         minZoom: 0,
         maxZoom: 18,
         updateWhenZooming: false,

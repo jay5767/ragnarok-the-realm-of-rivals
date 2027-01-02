@@ -48,9 +48,7 @@ const RPC_SINGLE_IMAGE_SEARCH =
   "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch";
 
 export function googleTileScale(): number {
-  if (typeof window === "undefined") return 2;
-  const dpr = window.devicePixelRatio || 1;
-  return dpr >= 2.75 ? 4 : 2;
+  return 2;
 }
 
 const BAKED_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined)?.trim() || "";

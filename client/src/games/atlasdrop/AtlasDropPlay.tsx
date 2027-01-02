@@ -376,16 +376,16 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   // Explicit pixel dimensions matching Spec 3 (240x180 desktop, 160x120 mobile <600px) with safety caps so right controls never collide
   const mapExpanded = !isMobile && (mapHovered || mapPinned) && !mapMaximized;
   const mapWidthPx = mapMaximized
-    ? Math.min(680, viewport.w - 72)
+    ? Math.min(820, Math.max(280, viewport.w - 80))
     : mapExpanded
-      ? Math.min(480, viewport.w - 72)
+      ? Math.min(620, Math.max(260, viewport.w - 80))
       : isMobile
         ? 160
         : 240;
   const mapHeightPx = mapMaximized
-    ? Math.min(390, Math.max(200, viewport.h - 260))
+    ? Math.min(540, Math.max(240, viewport.h - 190))
     : mapExpanded
-      ? Math.min(280, Math.max(160, viewport.h - 360))
+      ? Math.min(380, Math.max(200, viewport.h - 240))
       : isMobile
         ? 120
         : 180;

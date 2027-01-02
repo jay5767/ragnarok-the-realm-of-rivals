@@ -44,7 +44,7 @@ const PITCH_LIMIT = 1.48;
 const FOV_MIN = 0.24;
 const FOV_MAX = 1.48;
 const DEFAULT_FOV = 1.12;
-const MOVE_TRANSITION_MS = 160;
+const MOVE_TRANSITION_MS = 340;
 
 function wrapPi(a: number): number {
   return (((a + PI) % TAU) + TAU) % TAU - PI;
@@ -106,6 +106,7 @@ export function FastStreetViewCanvas({
   const [ready, setReady] = useState(false);
   const [movingStep, setMovingStep] = useState(false);
   const [navLinks, setNavLinks] = useState<Array<{ link: RoadLink; relDeg: number }>>([]);
+  const [roadTapFx, setRoadTapFx] = useState<{ x: number; y: number; key: number } | null>(null);
 
   const moveModeRef = useRef(moveMode);
   moveModeRef.current = moveMode;
@@ -634,21 +635,27 @@ export function FastStreetViewCanvas({
       if (!dragActive) return;
       dragActive = false;
 
-      // Single quick click on bottom road half -> travel along nearest link in that direction
+      // Single quick click/touch on bottom road half -> glide along nearest link in that direction
       if (
         !didPan &&
         moveModeRef.current === "moving" &&
         currentPano &&
-        performance.now() - pointerDownPos.time < 280
+        performance.now() - pointerDownPos.time < 380
       ) {
         const rect = canvas.getBoundingClientRect();
         const relX = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
         const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
-        if (relY > 0.46) {
+        if (relY > 0.44) {
           const clickYawDeg =
             ((((yaw + relX * fov * aspect) / D2R) % 360) + 360) % 360;
-          const link = pickBestLink(clickYawDeg, 72);
+          const link = pickBestLink(clickYawDeg, 85);
           if (link) {
+            setRoadTapFx({
+              x: e.clientX - rect.left,
+              y: e.clientY - rect.top,
+              key: Date.now(),
+            });
+            window.setTimeout(() => setRoadTapFx(null), 380);
             void stepToPano(link.pano, link.heading);
           }
         }
@@ -722,13 +729,12 @@ export function FastStreetViewCanvas({
         }
       }
 
-      let renderFov = fov;
+      let eased = 1;
       let fadeAlpha = 1;
       if (transitionState) {
         const elapsed = performance.now() - transitionState.startAt;
         const t = Math.min(1, elapsed / MOVE_TRANSITION_MS);
-        const eased = 1 - Math.pow(1 - t, 3);
-        renderFov = fov * (1 - 0.08 * (1 - eased));
+        eased = 1 - Math.pow(1 - t, 3);
         fadeAlpha = eased;
         dirty = true;
         if (t >= 1) {
@@ -738,19 +744,26 @@ export function FastStreetViewCanvas({
 
       if (dirty && currentPano) {
         drawCounter++;
-        updateMatrices(renderFov);
         gl!.clear(gl!.COLOR_BUFFER_BIT);
-        gl!.uniformMatrix4fv(uVP, false, vpMat);
 
         if (transitionState) {
+          const outFov = Math.max(FOV_MIN, transitionState.startFov * (1 - 0.24 * eased));
+          updateMatrices(outFov);
+          gl!.uniformMatrix4fv(uVP, false, vpMat);
           gl!.disable(gl!.BLEND);
           drawPano(transitionState.outgoing, 1);
+
+          const inFov = Math.min(FOV_MAX, fov * (1 + 0.1 * (1 - eased)));
+          updateMatrices(inFov);
+          gl!.uniformMatrix4fv(uVP, false, vpMat);
           gl!.enable(gl!.BLEND);
           gl!.blendFunc(gl!.SRC_ALPHA, gl!.ONE_MINUS_SRC_ALPHA);
           drawPano(transitionState.incoming, fadeAlpha);
           gl!.disable(gl!.BLEND);
           gl!.uniform1f(uAlpha, 1);
         } else {
+          updateMatrices(fov);
+          gl!.uniformMatrix4fv(uVP, false, vpMat);
           gl!.disable(gl!.BLEND);
           drawPano(currentPano, 1);
         }
@@ -813,6 +826,17 @@ export function FastStreetViewCanvas({
           moveMode === "nmpz" ? "pointer-events-none cursor-default" : "cursor-grab active:cursor-grabbing"
         }`}
       />
+
+      {roadTapFx && (
+        <div
+          key={roadTapFx.key}
+          aria-hidden="true"
+          style={{ left: roadTapFx.x, top: roadTapFx.y }}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-20"
+        >
+          <span className="block w-12 h-6 rounded-full border-2 border-[#4ade80] bg-[#4ade80]/25 animate-ping shadow-[0_0_16px_rgba(74,222,128,0.75)]" />
+        </div>
+      )}
 
       {!ready && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#09150c]/95 pointer-events-none">
