@@ -208,18 +208,16 @@ export function WorldAtlasChatBox({
           onClick={() => setCollapsed(false)}
           data-testid="atlas-chat-collapse-btn"
           aria-expanded="false"
-          className="btn fx-50 kn-btn-squish !min-h-[38px] !px-3.5 !py-1.5 !rounded-full !border-[#4ade80]/55 !bg-[#0a180e]/92 !text-white shadow-xl backdrop-blur-md [--bink:#228b3b] [--bsurf:#0a180e]"
+          className="kn-btn-squish inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full border border-[#4ade80]/55 bg-[#0a180e]/92 hover:bg-[#144119] text-white text-xs font-extrabold shadow-xl backdrop-blur-md cursor-pointer"
         >
-          <span className="btn-label text-xs font-extrabold">
-            <MessageSquare className="w-3.5 h-3.5 text-[#4ade80]" />
-            <span>Comments</span>
-            {room.chat.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-white/15 text-[10px] font-mono-tabular">
-                {room.chat.length}
-              </span>
-            )}
-            <ChevronUp className="w-3.5 h-3.5" />
-          </span>
+          <MessageSquare className="w-3.5 h-3.5 text-[#4ade80]" />
+          <span>Comments</span>
+          {room.chat.length > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full bg-white/15 text-[10px] font-mono-tabular">
+              {room.chat.length}
+            </span>
+          )}
+          <ChevronUp className="w-3.5 h-3.5" />
         </button>
 
         {isInRoomVoice && shortcuts.pttEnabled ? (

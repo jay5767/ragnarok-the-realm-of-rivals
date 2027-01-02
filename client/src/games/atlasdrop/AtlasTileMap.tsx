@@ -97,6 +97,11 @@ export function AtlasTileMap({
       preferCanvas: true,
       zoomControl: true,
       worldCopyJump: true,
+      maxBounds: [
+        [-85, -360],
+        [85, 360],
+      ],
+      maxBoundsViscosity: 1.0,
       attributionControl: false,
       inertia: false,
       bounceAtZoomLimits: false,

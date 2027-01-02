@@ -376,16 +376,20 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   // Explicit pixel dimensions matching Spec 3 (240x180 desktop, 160x120 mobile <600px) with safety caps so right controls never collide
   const mapExpanded = !isMobile && (mapHovered || mapPinned) && !mapMaximized;
   const mapWidthPx = mapMaximized
-    ? Math.min(820, Math.max(280, viewport.w - 80))
+    ? isMobile
+      ? Math.max(240, viewport.w - 32)
+      : Math.min(760, Math.max(260, viewport.w - 310))
     : mapExpanded
-      ? Math.min(620, Math.max(260, viewport.w - 80))
+      ? isMobile
+        ? Math.max(220, viewport.w - 32)
+        : Math.min(560, Math.max(240, viewport.w - 310))
       : isMobile
         ? 160
         : 240;
   const mapHeightPx = mapMaximized
-    ? Math.min(540, Math.max(240, viewport.h - 190))
+    ? Math.min(520, Math.max(220, viewport.h - 200))
     : mapExpanded
-      ? Math.min(380, Math.max(200, viewport.h - 240))
+      ? Math.min(360, Math.max(190, viewport.h - 250))
       : isMobile
         ? 120
         : 180;
@@ -502,7 +506,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             resetNonce={resetNonce}
           />
         ) : (
-          <div className="w-full h-full bg-[#0b0c10] pb-[84px]">
+          <div className="w-full h-full bg-[#0b0c10] pt-14 pb-[84px]">
             <AtlasTileMap
               interactive={false}
               selectedPin={view.myGuess}
@@ -544,12 +548,10 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             setLeaveConfirmOpen(true);
           }}
           data-testid="atlas-leave-btn"
-          className="btn fx-13 kn-btn-squish !min-h-[34px] !rounded-full !bg-[#e03e3e] hover:!bg-[#c83232] !text-white !px-3.5 !py-1 !text-xs font-extrabold shadow-lg !border !border-red-300/35 [--bink:#ef4444]"
+          className="kn-btn-squish inline-flex items-center gap-1.5 min-h-[34px] rounded-full bg-[#e03e3e] hover:bg-[#c83232] text-white px-3.5 py-1 text-xs font-extrabold shadow-lg border border-red-300/35 cursor-pointer"
         >
-          <span className="btn-label">
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Leave</span>
-          </span>
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Leave</span>
         </button>
 
         {view.phase === "GUESSING" && (
@@ -648,24 +650,20 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               playSound("tap");
               setMapsModalOpen(true);
             }}
-            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full !bg-[#0a2312]/92 !border-[#4ade80]/65 !text-white !px-3 !py-1 !text-xs font-extrabold shadow-lg backdrop-blur-md [--bink:#228b3b] [--bsurf:#0a2312]"
+            className="kn-btn-squish inline-flex items-center gap-1.5 min-h-[30px] rounded-full bg-[#0a2312]/92 hover:bg-[#144119] border border-[#4ade80]/65 text-white px-3 py-1 text-xs font-extrabold shadow-lg backdrop-blur-md cursor-pointer"
           >
-            <span className="btn-label">
-              <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
-              <span>{view.countryFilter || REGION_LABELS[currentRegion]}</span>
-              <Pencil className="w-3 h-3 text-[#4ade80]" />
-            </span>
+            <Globe2 className="w-3.5 h-3.5 text-[#4ade80]" />
+            <span>{view.countryFilter || REGION_LABELS[currentRegion]}</span>
+            <Pencil className="w-3 h-3 text-[#4ade80]" />
           </button>
 
           <button
             type="button"
             onClick={() => navigate("/maps")}
-            className="btn fx-50 kn-btn-squish !min-h-[30px] !rounded-full !bg-[#09120e]/92 !border-white/35 !text-white !px-2.5 !py-1 !text-xs font-extrabold shadow-lg backdrop-blur-md [--bink:#228b3b] [--bsurf:#09120e]"
+            className="kn-btn-squish inline-flex items-center gap-1.5 min-h-[30px] rounded-full bg-[#09120e]/92 hover:bg-[#144119] border border-white/35 text-white px-2.5 py-1 text-xs font-extrabold shadow-lg backdrop-blur-md cursor-pointer"
           >
-            <span className="btn-label">
-              <MapIcon className="w-3 h-3 text-[#4ade80]" />
-              <span>Maps</span>
-            </span>
+            <MapIcon className="w-3 h-3 text-[#4ade80]" />
+            <span>Maps</span>
           </button>
         </div>
 
