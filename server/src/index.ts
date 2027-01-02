@@ -795,46 +795,50 @@ export function createAppServer() {
           return {
             userId: meta?.userId ?? null,
             guestName: r.nickname,
-            score: r.score,
-            placement: r.rank,
+            score: Math.round(Number(r.score) || 0),
+            placement: Math.max(1, Math.round(Number(r.rank) || 1)),
             result: r.isWinner ? "win" : "loss",
             _meta: meta,
             _isWinner: r.isWinner,
           };
         });
         void (async () => {
-          await dataStore.recordMatch({
-            roomId: room.code,
-            gameType: gameId,
-            startedAt: new Date(room.lastActivityAt).toISOString(),
-            endedAt: nowIso,
-            players: playersForMatch.map(({ userId, guestName, score, placement, result }) => ({
-              userId,
-              guestName,
-              score,
-              placement,
-              result,
-            })),
-          });
-          for (const p of playersForMatch) {
-            if (p.userId) {
-              await dataStore.upsertRecord(p.userId, gameId, "best_score", p.score, "max");
-              if (p._isWinner) {
-                const existing = await dataStore.listUserRecords(p.userId);
-                const prevWins = existing.find((x) => x.gameType === gameId && x.recordType === "wins")?.value ?? 0;
-                await dataStore.upsertRecord(p.userId, gameId, "wins", prevWins + 1, "max");
+          try {
+            await dataStore.recordMatch({
+              roomId: room.code,
+              gameType: gameId,
+              startedAt: new Date(room.lastActivityAt).toISOString(),
+              endedAt: nowIso,
+              players: playersForMatch.map(({ userId, guestName, score, placement, result }) => ({
+                userId,
+                guestName,
+                score,
+                placement,
+                result,
+              })),
+            });
+            for (const p of playersForMatch) {
+              if (p.userId) {
+                await dataStore.upsertRecord(p.userId, gameId, "best_score", p.score, "max");
+                if (p._isWinner) {
+                  const existing = await dataStore.listUserRecords(p.userId);
+                  const prevWins = existing.find((x) => x.gameType === gameId && x.recordType === "wins")?.value ?? 0;
+                  await dataStore.upsertRecord(p.userId, gameId, "wins", prevWins + 1, "max");
+                }
+              } else if (p._meta) {
+                await dataStore.upsertGuestActivity({
+                  id: p._meta.ipHash,
+                  guestName: p.guestName,
+                  ipMasked: p._meta.ipMasked,
+                  lastGame: gameId,
+                  matchResult: { score: p.score, isWinner: p._isWinner },
+                });
               }
-            } else if (p._meta) {
-              await dataStore.upsertGuestActivity({
-                id: p._meta.ipHash,
-                guestName: p.guestName,
-                ipMasked: p._meta.ipMasked,
-                lastGame: gameId,
-                matchResult: { score: p.score, isWinner: p._isWinner },
-              });
             }
+            emitAdminUpdate("all");
+          } catch (err) {
+            console.error("[Server] Failed to record finished match:", err);
           }
-          emitAdminUpdate("all");
         })();
       }
     }

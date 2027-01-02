@@ -384,11 +384,13 @@ export class PgDataStore implements IDataStore {
     const players = [];
     for (const p of input.players) {
       const pid = randomUUID();
+      const safeScore = Math.round(Number(p.score) || 0);
+      const safePlacement = Math.max(1, Math.round(Number(p.placement) || 1));
       await this.pool.query(
         `INSERT INTO match_players (id, match_id, user_id, guest_name, score, placement, result) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [pid, matchId, p.userId, p.guestName, p.score, p.placement, p.result]
+        [pid, matchId, p.userId, p.guestName, safeScore, safePlacement, p.result]
       );
-      players.push({ id: pid, matchId, ...p });
+      players.push({ id: pid, matchId, ...p, score: safeScore, placement: safePlacement });
     }
     return { id: matchId, roomId: input.roomId, gameType: input.gameType, startedAt: input.startedAt, endedAt: input.endedAt, players };
   }
@@ -396,31 +398,39 @@ export class PgDataStore implements IDataStore {
   async listMatches(userId?: string): Promise<MatchRecord[]> {
     const res = userId
       ? await this.pool.query(
-          `SELECT DISTINCT m.* FROM matches m JOIN match_players mp ON mp.match_id = m.id WHERE mp.user_id = $1 ORDER BY m.ended_at DESC`,
+          `SELECT DISTINCT m.* FROM matches m JOIN match_players mp ON mp.match_id = m.id WHERE mp.user_id = $1 ORDER BY m.ended_at DESC LIMIT 200`,
           [userId]
         )
-      : await this.pool.query(`SELECT * FROM matches ORDER BY ended_at DESC`);
-    const out: MatchRecord[] = [];
-    for (const r of res.rows) {
-      const mpRes = await this.pool.query(`SELECT * FROM match_players WHERE match_id = $1`, [r.id]);
-      out.push({
-        id: r.id,
-        roomId: r.room_id,
-        gameType: r.game_type,
-        startedAt: new Date(r.started_at).toISOString(),
-        endedAt: new Date(r.ended_at).toISOString(),
-        players: mpRes.rows.map((p) => ({
-          id: p.id,
-          matchId: p.match_id,
-          userId: p.user_id,
-          guestName: p.guest_name,
-          score: p.score,
-          placement: p.placement,
-          result: p.result,
-        })),
+      : await this.pool.query(`SELECT * FROM matches ORDER BY ended_at DESC LIMIT 200`);
+    if (res.rows.length === 0) return [];
+    const matchIds = res.rows.map((r) => String(r.id));
+    const mpRes = await this.pool.query(
+      `SELECT * FROM match_players WHERE match_id = ANY($1::text[])`,
+      [matchIds]
+    );
+    const playersByMatch = new Map<string, MatchRecord["players"]>();
+    for (const p of mpRes.rows) {
+      const mid = String(p.match_id);
+      const arr = playersByMatch.get(mid) ?? [];
+      arr.push({
+        id: p.id,
+        matchId: p.match_id,
+        userId: p.user_id,
+        guestName: p.guest_name,
+        score: p.score,
+        placement: p.placement,
+        result: p.result,
       });
+      playersByMatch.set(mid, arr);
     }
-    return out;
+    return res.rows.map((r) => ({
+      id: r.id,
+      roomId: r.room_id,
+      gameType: r.game_type,
+      startedAt: new Date(r.started_at).toISOString(),
+      endedAt: new Date(r.ended_at).toISOString(),
+      players: playersByMatch.get(String(r.id)) ?? [],
+    }));
   }
 
   async deleteUserMatchEntry(userId: string, matchId: string): Promise<boolean> {

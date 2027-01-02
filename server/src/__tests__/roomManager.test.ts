@@ -186,10 +186,10 @@ describe("RoomManager & MemoryRoomStore", () => {
     if (!p2.ok) return;
     expect(p2.player.avatarId).toBe(customPhoto);
 
-    // Unknown or unsafe (SVG) avatar safely falls back to initials
+    // Unknown or unsafe (SVG) avatar safely falls back to default Noobie icon
     const p3 = manager.joinRoom("s3", p1.room.code, "Carol", 1200, "data:image/svg+xml;base64,PHN2Zz4=");
     expect(p3.ok).toBe(true);
-    if (p3.ok) expect(p3.player.avatarId).toBe("initials");
+    if (p3.ok) expect(p3.player.avatarId).toBe("noobie");
 
     // Player can switch avatar live in room
     const updated = manager.updateAvatar("s2", "gojo", 1300);
