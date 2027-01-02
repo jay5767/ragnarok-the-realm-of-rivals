@@ -100,7 +100,7 @@ describe("Atlas Drop server module", () => {
     expect(switched.state.settings.timePerRound).toBe(90);
   });
 
-  it("defaults to 5 rounds / 42s timer, deducts 500 for hint, auto-submits draft pins on timeout, and scores 2v2 closest player", () => {
+  it("defaults to 5 rounds / 120s timer, deducts 500 for hint, auto-submits draft pins on timeout, and scores 2v2 closest player", () => {
     const players = makePlayers(4);
     let state = atlasDropServerModule.initGame(
       players,
@@ -108,7 +108,7 @@ describe("Atlas Drop server module", () => {
       1000
     );
     expect(state.totalRounds).toBe(5);
-    expect(state.roundDeadline).toBe(43_000);
+    expect(state.roundDeadline).toBe(121_000);
 
     const t = state.currentTarget;
     state = atlasDropServerModule.handleEvent(state, "p1", "reveal_hint", {}, 2000).state;
@@ -125,11 +125,11 @@ describe("Atlas Drop server module", () => {
       3000
     ).state;
 
-    // Trigger 42s expiry timeout
-    const timedOut = atlasDropServerModule.onTick!(state, 43_000);
+    // Trigger 120s expiry timeout
+    const timedOut = atlasDropServerModule.onTick!(state, 121_000);
     expect(timedOut.changed).toBe(true);
     expect(timedOut.state.phase).toBe("ROUND_REVEAL");
-    expect(timedOut.state.revealDeadline).toBe(48_000); // 5s results window
+    expect(timedOut.state.revealDeadline).toBe(126_000); // 5s results window
     expect(timedOut.state.scores.p1).toBe(4500); // 5000 - 500 hint
     expect(timedOut.state.scores.p2).toBe(0); // no pin placed
     expect(timedOut.state.lastReveal?.closestPlayerId).toBe("p1");
@@ -185,5 +185,21 @@ describe("Atlas Drop server module", () => {
     expect(highways.changed).toBe(true);
     expect(highways.state.settings.locationPack).toBe("roads");
     expect(highways.state.deck.every((l) => l.category === "road" && l.movable)).toBe(true);
+  });
+
+  it("supports Unlimited timer (0) without auto-expiry and custom round counts (e.g. 15)", () => {
+    const players = makePlayers(2);
+    const state = atlasDropServerModule.initGame(
+      players,
+      { ...atlasDropServerModule.defaultSettings, rounds: 15, timePerRound: 0 },
+      1000
+    );
+    expect(state.totalRounds).toBe(15);
+    expect(state.deck.length).toBe(15);
+    expect(state.roundDeadline).toBeNull();
+
+    const tickLater = atlasDropServerModule.onTick!(state, 99_999_999);
+    expect(tickLater.changed).toBe(false);
+    expect(tickLater.state.phase).toBe("GUESSING");
   });
 });

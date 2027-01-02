@@ -66,7 +66,7 @@ interface AtlasDropView {
   round: number;
   totalRounds: number;
   timePerRound: number;
-  roundDeadline: number;
+  roundDeadline: number | null;
   revealDeadline: number | null;
   allowHint: boolean;
   lockedPlayerIds: string[];
@@ -311,12 +311,13 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
   const isLocked = Boolean(view?.myGuess);
   const myHp = view ? (view.hp[room.selfId] ?? 5000) : 5000;
   const isEliminated = Boolean(view && view.mode === "hp_duel" && room.players.length > 1 && myHp <= 0);
+  const isUnlimitedTimer = Boolean(view && view.phase === "GUESSING" && (view.timePerRound === 0 || view.roundDeadline === null));
   const deadline = view
     ? view.phase === "GUESSING"
       ? view.roundDeadline
       : (view.revealDeadline ?? nowMs)
     : nowMs;
-  const secsLeft = Math.max(0, Math.ceil((deadline - nowMs) / 1000));
+  const secsLeft = isUnlimitedTimer || deadline === null ? null : Math.max(0, Math.ceil((deadline - nowMs) / 1000));
 
   const submitGuessCoords = async (coords: { lat: number; lng: number }) => {
     if (!view || isLocked || isEliminated || submitting) return;
@@ -352,9 +353,9 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
     }
   };
 
-  // Auto-submit current pin when 42s timer reaches 0
+  // Auto-submit current pin when timer reaches 0 (skip when Unlimited)
   useEffect(() => {
-    if (!view || view.phase !== "GUESSING") return;
+    if (!view || view.phase !== "GUESSING" || secsLeft === null) return;
     if (secsLeft <= 0 && !isLocked && !isEliminated && !submitting) {
       if (autoSubmittedRoundRef.current === view.round) return;
       autoSubmittedRoundRef.current = view.round;
@@ -472,6 +473,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
       moveMode: AtlasMoveMode;
       locationPack: AtlasLocationPack;
       onlyMovable: boolean;
+      rounds: number;
       timePerRound: number;
     }>
   ) => {
@@ -682,13 +684,13 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             <span
               data-testid="atlas-timer"
               className={`inline-flex items-center gap-1 font-mono-tabular px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
-                secsLeft <= 10
+                secsLeft !== null && secsLeft <= 10
                   ? "bg-red-500/35 text-red-200 animate-pulse"
                   : "kn-glow-pulse bg-black/35 !text-[#4ade80] !border-[#4ade80]/50"
               }`}
             >
               <Timer className="w-3 h-3" />
-              {secsLeft}s
+              {secsLeft === null ? "∞" : `${secsLeft}s`}
             </span>
           </div>
 
@@ -704,7 +706,9 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             >
               <Trophy className="w-3.5 h-3.5 text-[#ffd700]" />
               <span>{myTotalScore.toLocaleString()}</span>
-              <span className="text-[10px] font-semibold text-white/60">/ 25,000</span>
+              <span className="text-[10px] font-semibold text-white/60">
+                / {(view.totalRounds * 5000).toLocaleString()}
+              </span>
             </div>
           )}
 
@@ -1136,6 +1140,62 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
                     <span>{gm.label}</span>
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs">
+                <span className="font-bold text-white">Rounds</span>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {[3, 5, 7, 10, 15, 20].map((rCount) => (
+                    <button
+                      key={rCount}
+                      type="button"
+                      disabled={!isHost && room.players.length > 1}
+                      onClick={() => applyMapConfig({ rounds: rCount })}
+                      className={`rounded-lg px-2 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
+                        view.totalRounds === rCount
+                          ? "bg-[#228b3b] border-[#4ade80]/60 text-white"
+                          : "bg-black/30 border-white/15 text-white/75 hover:text-white"
+                      }`}
+                    >
+                      {rCount}
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    aria-label="Custom rounds"
+                    disabled={!isHost && room.players.length > 1}
+                    value={view.totalRounds}
+                    onChange={(e) => {
+                      const val = Math.max(1, Math.min(25, Number(e.target.value) || 5));
+                      applyMapConfig({ rounds: val });
+                    }}
+                    className="w-12 rounded-lg bg-black/50 border border-white/20 px-1.5 py-1 text-[11px] font-bold text-center text-white focus:outline-none focus:border-[#4ade80]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs">
+                <span className="font-bold text-white">Timer</span>
+                <select
+                  aria-label="Round Timer"
+                  disabled={!isHost && room.players.length > 1}
+                  value={String(view.timePerRound)}
+                  onChange={(e) => applyMapConfig({ timePerRound: Number(e.target.value) })}
+                  className="rounded-lg bg-[#0b1c10] border border-white/20 px-2.5 py-1 text-[11px] font-bold text-white focus:outline-none focus:border-[#4ade80] cursor-pointer"
+                >
+                  <option value="42">42s (Blitz)</option>
+                  <option value="60">60s (1 min)</option>
+                  <option value="90">90s (1.5 min)</option>
+                  <option value="120">120s (2 min · Default)</option>
+                  <option value="180">180s (3 min)</option>
+                  <option value="300">300s (5 min)</option>
+                  <option value="600">600s (10 min)</option>
+                  <option value="0">∞ Unlimited</option>
+                </select>
               </div>
             </div>
 

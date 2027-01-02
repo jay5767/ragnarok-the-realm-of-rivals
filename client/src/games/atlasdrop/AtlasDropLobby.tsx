@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Award,
+  CalendarDays,
   Check,
   Compass,
   Copy,
+  Flag,
   Globe2,
   HelpCircle,
   Link as LinkIcon,
+  LogIn,
   LogOut,
   Map as MapIcon,
   Play,
   Shield,
   Sparkles,
-  Swords,
   Timer,
   Trophy,
+  UserPlus,
   Users,
+  Zap,
 } from "lucide-react";
 import type { GameMeta, RoomSnapshot } from "@ctp/shared";
 import { copyToClipboard } from "../../utils/clipboard";
@@ -97,7 +102,7 @@ export function AtlasDropLobby({
   const locationPack = String(room.settings.locationPack || "all");
   const difficulty = String(room.settings.difficulty || "mixed");
   const rounds = Number(room.settings.rounds ?? 5);
-  const timePerRound = Number(room.settings.timePerRound ?? 42);
+  const timePerRound = Number(room.settings.timePerRound ?? 120);
   const allowHint = room.settings.allowHint !== false;
   const onlyMovable = room.settings.onlyMovable !== false;
   const inviteUrl = `${window.location.origin}/r/${room.code}`;
@@ -145,126 +150,220 @@ export function AtlasDropLobby({
             </p>
           </div>
 
-          {/* Horizontal Divider Mode List (WorldGuessr signature menu style + fx-19 underline sweep) */}
-          <nav className="divide-y divide-white/15 border-y border-white/15" aria-label="Game modes">
-            {[
-              {
-                id: "points",
-                title: "Classic Duel / Solo",
-                badge: "5 ROUNDS",
-                icon: Compass,
-                desc: "5 rounds · 5,000 max per round (25,000 total)",
-              },
-              {
-                id: "team_2v2",
-                title: "Ranked 2v2 Team Battle",
-                badge: "NEW!",
-                icon: Users,
-                desc: "Team Alpha vs Team Bravo combined round points",
-              },
-              {
-                id: "hp_duel",
-                title: "HP Elimination Duel",
-                badge: "DUEL",
-                icon: Swords,
-                desc: "Start with 5,000 HP · Closest guess deals damage",
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = mode === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={!isHost}
-                  onClick={() => {
-                    playSound("tap");
-                    void onUpdateSettings({ mode: item.id });
-                  }}
-                  className={`btn fx-19 w-full !justify-between !px-3 !py-3.5 !rounded-none text-left transition-colors [--bink:#4ade80] ${
-                    active ? "bg-[#144119]/65 text-white" : "text-white/80 hover:bg-white/5"
-                  }`}
-                >
-                  <span className="btn-label !justify-between w-full">
-                    <span className="flex items-center gap-3 min-w-0">
-                      <Icon className={`w-5 h-5 shrink-0 ${active ? "text-[#4ade80]" : "text-white/70"}`} />
-                      <span className="flex flex-col items-start min-w-0">
-                        <span className="text-sm sm:text-base font-bold truncate">{item.title}</span>
-                        <span className="text-[11px] text-white/60 font-normal truncate">{item.desc}</span>
-                      </span>
-                    </span>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black tracking-wider ${
-                        item.badge === "NEW!"
-                          ? "bg-[#ffd700] text-[#0b1b10]"
-                          : active
-                            ? "bg-[#4ade80] text-[#052e16]"
-                            : "bg-white/10 text-white/80"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
+          {/* WorldGuessr Front-Screen 4-Group Vertical Menu (borderless rows + thin dividers + yellow NEW! pills) */}
+          <nav className="space-y-1" aria-label="Game modes">
+            {/* Group 1: Singleplayer & Quizzes */}
+            <div className="py-1">
+              <button
+                type="button"
+                disabled={!isHost}
+                onClick={() => {
+                  playSound("tap");
+                  void onUpdateSettings({ mode: "points", locationPack: "all" });
+                }}
+                className={`btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left transition-colors [--bink:#4ade80] ${
+                  mode === "points" && locationPack !== "famous_places"
+                    ? "bg-[#144119]/60 text-white"
+                    : "text-white/90 hover:bg-white/5"
+                }`}
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <Compass className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Singleplayer</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!isHost}
+                onClick={() => {
+                  playSound("tap");
+                  void onUpdateSettings({ mode: "points", locationPack: "famous_places" });
+                }}
+                className={`btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left transition-colors [--bink:#4ade80] ${
+                  locationPack === "famous_places"
+                    ? "bg-[#144119]/60 text-white"
+                    : "text-white/90 hover:bg-white/5"
+                }`}
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <Flag className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Quizzes</span>
+                  <span className="rounded-full bg-[#facc15] text-[#0b1b10] px-2 py-0.5 text-[10px] font-black tracking-wider">
+                    NEW!
                   </span>
-                </button>
-              );
-            })}
+                </span>
+              </button>
+            </div>
+
+            <div className="border-t border-white/15 my-1" />
+
+            {/* Group 2: Ranked Duel, Ranked 2v2, Unranked Match */}
+            <div className="py-1">
+              <button
+                type="button"
+                disabled={!isHost}
+                onClick={() => {
+                  playSound("tap");
+                  void onUpdateSettings({ mode: "hp_duel" });
+                }}
+                className={`btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left transition-colors [--bink:#4ade80] ${
+                  mode === "hp_duel" ? "bg-[#144119]/60 text-white" : "text-white/90 hover:bg-white/5"
+                }`}
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <Award className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Ranked Duel</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!isHost}
+                onClick={() => {
+                  playSound("tap");
+                  void onUpdateSettings({ mode: "team_2v2" });
+                }}
+                className={`btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left transition-colors [--bink:#4ade80] ${
+                  mode === "team_2v2" ? "bg-[#144119]/60 text-white" : "text-white/90 hover:bg-white/5"
+                }`}
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <Users className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Ranked 2v2</span>
+                  <span className="rounded-full bg-[#facc15] text-[#0b1b10] px-2 py-0.5 text-[10px] font-black tracking-wider">
+                    NEW!
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!isHost}
+                onClick={() => {
+                  playSound("tap");
+                  void onUpdateSettings({ mode: "points", locationPack: "all" });
+                }}
+                className="btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left text-white/90 hover:bg-white/5 transition-colors [--bink:#4ade80]"
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <Zap className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Unranked Match</span>
+                </span>
+              </button>
+            </div>
+
+            <div className="border-t border-white/15 my-1" />
+
+            {/* Group 3: Create Party, Join Party */}
+            <div className="py-1">
+              <button
+                type="button"
+                onClick={() => void handleCopy(inviteUrl, "link")}
+                className="btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left text-white/90 hover:bg-white/5 transition-colors [--bink:#4ade80]"
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <UserPlus className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Create Party</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSound("tap");
+                  navigate("/join");
+                }}
+                className="btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left text-white/90 hover:bg-white/5 transition-colors [--bink:#4ade80]"
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <LogIn className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Join Party</span>
+                </span>
+              </button>
+            </div>
+
+            <div className="border-t border-white/15 my-1" />
+
+            {/* Group 4: Daily Challenge */}
+            <div className="py-1">
+              <button
+                type="button"
+                disabled={!isHost}
+                onClick={() => {
+                  playSound("tap");
+                  void onUpdateSettings({
+                    mode: "points",
+                    region: "world",
+                    rounds: 5,
+                    timePerRound: 120,
+                    locationPack: "all",
+                  });
+                  showToast("Daily Challenge ready (5 rounds · 120s)", "success");
+                }}
+                className="btn fx-19 w-full !justify-start !px-2 !py-2.5 !rounded-lg text-left text-white/90 hover:bg-white/5 transition-colors [--bink:#4ade80]"
+              >
+                <span className="btn-label flex items-center gap-3">
+                  <CalendarDays className="w-5 h-5 shrink-0 text-white" />
+                  <span className="text-base sm:text-lg font-bold tracking-tight">Daily Challenge</span>
+                </span>
+              </button>
+            </div>
+          </nav>
+
+          {/* Bottom-Left Square Icon Bar (matching WorldGuessr's dark forest-green rounded squares) */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-2">
+            <button
+              type="button"
+              title="Leaderboard"
+              onClick={() => {
+                playSound("tap");
+                navigate("/leaderboard");
+              }}
+              className="w-11 h-11 rounded-xl bg-[#1a4a24] hover:bg-[#226230] border border-white/15 flex items-center justify-center text-white shadow-md transition-transform active:scale-95 cursor-pointer"
+            >
+              <Trophy className="w-5 h-5" />
+            </button>
 
             <button
               type="button"
+              title="Community Maps"
               onClick={() => {
                 playSound("tap");
                 navigate("/maps");
               }}
-              className="btn fx-19 w-full !justify-between !px-3 !py-3.5 !rounded-none text-white/85 hover:bg-white/5 [--bink:#4ade80]"
+              className="w-11 h-11 rounded-xl bg-[#1a4a24] hover:bg-[#226230] border border-white/15 flex items-center justify-center text-white shadow-md transition-transform active:scale-95 cursor-pointer"
             >
-              <span className="btn-label !justify-between w-full">
-                <span className="flex items-center gap-3">
-                  <MapIcon className="w-5 h-5 text-[#4ade80]" />
-                  <span className="flex flex-col items-start">
-                    <span className="text-sm sm:text-base font-bold">Browse Country Maps</span>
-                    <span className="text-[11px] text-white/60 font-normal">Search 34+ countries with flags</span>
-                  </span>
-                </span>
-                <span className="text-xs font-bold text-[#4ade80]">Open →</span>
-              </span>
+              <MapIcon className="w-5 h-5" />
             </button>
-          </nav>
 
-          {/* Compact Utility Icon Row (matching WorldGuessr bottom-left icons + fx-50) */}
-          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              title="How to Play"
               onClick={onOpenHowTo}
-              className="btn fx-50 !min-h-[40px] !px-3.5 !rounded-xl !border-white/20 !text-xs text-white [--bink:#4ade80] [--bsurf:#08160c]"
+              className="w-11 h-11 rounded-xl bg-[#1a4a24] hover:bg-[#226230] border border-white/15 flex items-center justify-center text-white shadow-md transition-transform active:scale-95 cursor-pointer"
             >
-              <span className="btn-label">
-                <HelpCircle className="w-4 h-4" />
-                <span>How to Play</span>
-              </span>
+              <HelpCircle className="w-5 h-5" />
             </button>
 
             {isHost && room.availableGames.length > 1 && (
               <button
                 type="button"
+                title="Switch Game"
                 onClick={() => setSwitchOpen((o) => !o)}
-                className="btn fx-50 !min-h-[40px] !px-3.5 !rounded-xl !border-white/20 !text-xs text-white [--bink:#4ade80] [--bsurf:#08160c]"
+                className="w-11 h-11 rounded-xl bg-[#1a4a24] hover:bg-[#226230] border border-white/15 flex items-center justify-center text-white shadow-md transition-transform active:scale-95 cursor-pointer"
               >
-                <span className="btn-label">
-                  <Compass className="w-4 h-4" />
-                  <span>Switch Game</span>
-                </span>
+                <Compass className="w-5 h-5" />
               </button>
             )}
 
             <button
               type="button"
+              title="Leave Room"
               onClick={onLeave}
-              className="btn fx-50 !min-h-[40px] !px-3.5 !rounded-xl !border-red-400/40 !text-xs text-red-200 [--bink:#e03e3e] [--bsurf:#ffffff]"
+              className="w-11 h-11 rounded-xl bg-[#5e1b1b] hover:bg-[#7c2323] border border-red-400/30 flex items-center justify-center text-white shadow-md transition-transform active:scale-95 cursor-pointer"
             >
-              <span className="btn-label">
-                <LogOut className="w-4 h-4" />
-                <span>Leave</span>
-              </span>
+              <LogOut className="w-5 h-5" />
             </button>
           </div>
 
@@ -332,7 +431,7 @@ export function AtlasDropLobby({
                   Match Rule
                 </div>
                 <div className="text-sm font-black text-[#ffd700] font-mono-tabular">
-                  {rounds} Rounds · {timePerRound}s
+                  {rounds} {rounds === 1 ? "Round" : "Rounds"} · {timePerRound === 0 ? "∞ Unlimited" : `${timePerRound}s`}
                 </div>
               </div>
             </div>
@@ -407,6 +506,45 @@ export function AtlasDropLobby({
 
               <div className="rounded-xl bg-black/40 border border-white/10 p-2.5">
                 <div className="text-[10px] uppercase text-white/55 font-bold flex items-center gap-1">
+                  <Compass className="w-3 h-3 text-[#4ade80]" /> Rounds
+                </div>
+                <div className="mt-1 flex items-center gap-1">
+                  <select
+                    aria-label="Rounds"
+                    disabled={!isHost}
+                    value={String([3, 5, 10, 15, 20].includes(rounds) ? rounds : "custom")}
+                    onChange={(e) => {
+                      if (e.target.value !== "custom") {
+                        void onUpdateSettings({ rounds: Number(e.target.value) });
+                      }
+                    }}
+                    className="w-full bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                  >
+                    <option value="3" className="bg-[#0b1c10]">3 Rounds</option>
+                    <option value="5" className="bg-[#0b1c10]">5 Rounds (Std)</option>
+                    <option value="10" className="bg-[#0b1c10]">10 Rounds</option>
+                    <option value="15" className="bg-[#0b1c10]">15 Rounds</option>
+                    <option value="20" className="bg-[#0b1c10]">20 Rounds</option>
+                    <option value="custom" className="bg-[#0b1c10]">Custom ({rounds})</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    max={25}
+                    aria-label="Custom Rounds Count"
+                    disabled={!isHost}
+                    value={rounds}
+                    onChange={(e) => {
+                      const val = Math.max(1, Math.min(25, Number(e.target.value) || 5));
+                      void onUpdateSettings({ rounds: val });
+                    }}
+                    className="w-11 rounded bg-black/50 border border-white/15 px-1 py-0.5 text-[11px] font-bold text-center text-white focus:outline-none focus:border-[#4ade80]"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-black/40 border border-white/10 p-2.5">
+                <div className="text-[10px] uppercase text-white/55 font-bold flex items-center gap-1">
                   <Timer className="w-3 h-3 text-[#4ade80]" /> Timer
                 </div>
                 <select
@@ -414,12 +552,16 @@ export function AtlasDropLobby({
                   disabled={!isHost}
                   value={String(timePerRound)}
                   onChange={(e) => void onUpdateSettings({ timePerRound: Number(e.target.value) })}
-                  className="mt-0.5 w-full bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
+                  className="mt-1 w-full bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
                 >
-                  <option value="42" className="bg-[#0b1c10]">42s (Std)</option>
-                  <option value="60" className="bg-[#0b1c10]">60s</option>
-                  <option value="90" className="bg-[#0b1c10]">90s</option>
-                  <option value="120" className="bg-[#0b1c10]">120s</option>
+                  <option value="42" className="bg-[#0b1c10]">42s (Blitz)</option>
+                  <option value="60" className="bg-[#0b1c10]">60s (1m)</option>
+                  <option value="90" className="bg-[#0b1c10]">90s (1.5m)</option>
+                  <option value="120" className="bg-[#0b1c10]">120s (2m · Std)</option>
+                  <option value="180" className="bg-[#0b1c10]">180s (3m)</option>
+                  <option value="300" className="bg-[#0b1c10]">300s (5m)</option>
+                  <option value="600" className="bg-[#0b1c10]">600s (10m)</option>
+                  <option value="0" className="bg-[#0b1c10]">∞ Unlimited</option>
                 </select>
               </div>
 

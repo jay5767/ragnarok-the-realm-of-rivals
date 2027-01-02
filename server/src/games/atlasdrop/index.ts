@@ -73,7 +73,7 @@ export interface AtlasDropState {
   deck: AtlasLocation[];
   currentTarget: AtlasLocation;
   roundStartedAt: number;
-  roundDeadline: number;
+  roundDeadline: number | null;
   revealDeadline: number | null;
   guesses: Record<string, { lat: number; lng: number; lockedAt: number }>;
   draftGuesses: Record<string, { lat: number; lng: number }>;
@@ -91,8 +91,10 @@ export const atlasDropSettingsSchema = z.object({
   region: z.enum(["world", "europe", "asia", "north_america", "south_america", "africa", "oceania"]),
   moveMode: z.enum(["moving", "no_move", "nmpz"]),
   locationPack: z.enum(["roads", "famous_places", "all"]).optional(),
-  rounds: z.coerce.number().int().min(3).max(10),
-  timePerRound: z.coerce.number().int().min(15).max(180),
+  rounds: z.coerce.number().int().min(1).max(25),
+  timePerRound: z.coerce.number().int().refine((v) => v === 0 || (v >= 15 && v <= 600), {
+    message: "Round timer must be 0 (Unlimited) or between 15 and 600 seconds.",
+  }),
   difficulty: z.enum(["easy", "medium", "hard", "mixed"]),
   allowHint: z.boolean(),
   onlyMovable: z.boolean().optional(),
@@ -105,7 +107,7 @@ const DEFAULT_SETTINGS: AtlasDropSettings = {
   moveMode: "moving",
   locationPack: "all",
   rounds: 5,
-  timePerRound: 42,
+  timePerRound: 120,
   difficulty: "mixed",
   allowHint: true,
   onlyMovable: true,
@@ -179,8 +181,8 @@ export const ATLAS_DROP_META: GameMeta = {
       key: "rounds",
       label: "Rounds",
       type: "number",
-      min: 3,
-      max: 10,
+      min: 1,
+      max: 25,
       step: 1,
     },
     {
@@ -188,10 +190,14 @@ export const ATLAS_DROP_META: GameMeta = {
       label: "Round Timer",
       type: "select",
       options: [
-        { value: "42", label: "42s (Standard)" },
-        { value: "60", label: "60s" },
-        { value: "90", label: "90s" },
-        { value: "120", label: "120s" },
+        { value: "42", label: "42s (Blitz)" },
+        { value: "60", label: "60s (1 min)" },
+        { value: "90", label: "90s (1.5 min)" },
+        { value: "120", label: "120s (2 min · Default)" },
+        { value: "180", label: "180s (3 min)" },
+        { value: "300", label: "300s (5 min)" },
+        { value: "600", label: "600s (10 min)" },
+        { value: "0", label: "Unlimited (No Timer)" },
       ],
     },
     {
@@ -515,7 +521,7 @@ function advanceRound(state: AtlasDropState, now: number): {
       round: nextRound,
       currentTarget: nextTarget,
       roundStartedAt: now,
-      roundDeadline: now + state.settings.timePerRound * 1000,
+      roundDeadline: state.settings.timePerRound === 0 ? null : now + state.settings.timePerRound * 1000,
       revealDeadline: null,
       guesses: {},
       draftGuesses: {},
@@ -559,7 +565,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       deck,
       currentTarget: deck[0],
       roundStartedAt: now,
-      roundDeadline: now + settings.timePerRound * 1000,
+      roundDeadline: settings.timePerRound === 0 ? null : now + settings.timePerRound * 1000,
       revealDeadline: null,
       guesses: {},
       draftGuesses: {},
@@ -657,6 +663,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
         ...(raw.region !== undefined ? { region: raw.region } : {}),
         ...(raw.moveMode !== undefined ? { moveMode: raw.moveMode } : {}),
         ...(raw.locationPack !== undefined ? { locationPack: raw.locationPack } : {}),
+        ...(raw.rounds !== undefined ? { rounds: raw.rounds } : {}),
         ...(raw.timePerRound !== undefined ? { timePerRound: raw.timePerRound } : {}),
         ...(raw.difficulty !== undefined ? { difficulty: raw.difficulty } : {}),
         ...(raw.onlyMovable !== undefined ? { onlyMovable: raw.onlyMovable } : {}),
@@ -693,7 +700,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
           deck,
           currentTarget: deck[0],
           roundStartedAt: now,
-          roundDeadline: now + nextSettings.timePerRound * 1000,
+          roundDeadline: nextSettings.timePerRound === 0 ? null : now + nextSettings.timePerRound * 1000,
           revealDeadline: null,
           guesses: {},
           draftGuesses: {},
@@ -713,7 +720,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
   },
 
   onTick(state, now) {
-    if (state.phase === "GUESSING" && now >= state.roundDeadline) {
+    if (state.phase === "GUESSING" && state.roundDeadline !== null && now >= state.roundDeadline) {
       const { nextState, finished } = resolveRound(state, now, true);
       return { state: nextState, changed: true, finished };
     }
