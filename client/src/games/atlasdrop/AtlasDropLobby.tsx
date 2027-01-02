@@ -94,6 +94,7 @@ export function AtlasDropLobby({
   const mode = String(room.settings.mode || "points");
   const region = String(room.settings.region || "world");
   const moveMode = String(room.settings.moveMode || "moving");
+  const locationPack = String(room.settings.locationPack || "roads");
   const difficulty = String(room.settings.difficulty || "mixed");
   const rounds = Number(room.settings.rounds ?? 5);
   const timePerRound = Number(room.settings.timePerRound ?? 42);
@@ -439,6 +440,46 @@ export function AtlasDropLobby({
                   {allowHint ? "On (-500 pts)" : "Off"}
                 </div>
               </button>
+            </div>
+
+            {/* Location Pack: Roads Only (Default) vs Famous Places */}
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs">
+              <span className="text-white/80 font-semibold">
+                Location Pack:{" "}
+                <strong className="text-[#4ade80]">
+                  {locationPack === "famous_places"
+                    ? "Famous Places"
+                    : locationPack === "all"
+                      ? "All Locations"
+                      : "Roads Only (Default)"}
+                </strong>
+              </span>
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    { id: "roads", label: "Roads Only" },
+                    { id: "famous_places", label: "Famous Places" },
+                    { id: "all", label: "All" },
+                  ] as const
+                ).map((pack) => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    disabled={!isHost}
+                    onClick={() => {
+                      playSound("tap");
+                      void onUpdateSettings({ locationPack: pack.id });
+                    }}
+                    className={`kn-btn-squish rounded-lg px-2.5 py-1 text-[11px] font-bold border transition-colors ${
+                      locationPack === pack.id
+                        ? "bg-[#1d5e2a] border-[#4ade80]/60 text-white"
+                        : "bg-black/30 border-white/10 text-white/70 hover:text-white"
+                    }`}
+                  >
+                    {pack.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Movable Roads Toggle (Movable Only Default) */}

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { Camera, ChevronLeft, ChevronRight, Compass, Lock, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { FastStreetViewCanvas } from "./FastStreetViewCanvas";
-import { getCachedMapsKey, preloadMapsConfig } from "./atlasPreload";
+import { getCachedMapsKey, preloadMapsConfig, resolvePanoId } from "./atlasPreload";
 
 interface LiveStreetCameraProps {
   lat: number;
   lng: number;
   round: number;
   moveMode?: "moving" | "no_move" | "nmpz";
+  roadsOnly?: boolean;
   compassNonce?: number;
   resetNonce?: number;
   className?: string;
@@ -24,6 +25,7 @@ export function LiveStreetCamera({
   lng,
   round,
   moveMode = "moving",
+  roadsOnly = true,
   compassNonce = 0,
   resetNonce = 0,
   className = "",
@@ -35,6 +37,8 @@ export function LiveStreetCamera({
   const [loading, setLoading] = useState(!BAKED_MAPS_KEY);
   const [useEmbedFallback, setUseEmbedFallback] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [resolvedPano, setResolvedPano] = useState<string | null>(null);
+  const [panoResolving, setPanoResolving] = useState(true);
   const [zoom, setZoom] = useState(1.12);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -46,6 +50,32 @@ export function LiveStreetCamera({
     const fallback = window.setTimeout(() => setIframeLoaded(true), 2600);
     return () => window.clearTimeout(fallback);
   }, [lat, lng, round, resetNonce, reloadNonce]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setResolvedPano(null);
+    setPanoResolving(true);
+    // Timeout guard so slow metadata lookup never blocks the embed indefinitely
+    const guard = window.setTimeout(() => {
+      if (!cancelled) setPanoResolving(false);
+    }, 1800);
+    void resolvePanoId(lat, lng, { roadsOnly })
+      .then((pano) => {
+        if (cancelled) return;
+        setResolvedPano(pano);
+        setPanoResolving(false);
+      })
+      .catch(() => {
+        if (!cancelled) setPanoResolving(false);
+      })
+      .finally(() => {
+        window.clearTimeout(guard);
+      });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(guard);
+    };
+  }, [lat, lng, round, roadsOnly]);
 
   useEffect(() => {
     if (configResolved) return;
@@ -169,29 +199,34 @@ export function LiveStreetCamera({
       combinedNonce % 2 === 0
         ? "heading=0&pitch=0&fov=100&language=en"
         : "language=en&fov=100&heading=0&pitch=0";
-    const src = `https://www.google.com/maps/embed/v1/streetview?location=${lat},${lng}&key=${encodeURIComponent(
+    const targetParam = resolvedPano
+      ? `pano=${encodeURIComponent(resolvedPano)}`
+      : `location=${lat},${lng}`;
+    const src = `https://www.google.com/maps/embed/v1/streetview?${targetParam}&key=${encodeURIComponent(
       mapsKey
     )}&${paramOrder}`;
     return (
       <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>
-        <iframe
-          key={`${lat}-${lng}-${combinedNonce}`}
-          title="Atlas Drop 360 Street View Camera"
-          src={src}
-          loading="eager"
-          onLoad={() => setIframeLoaded(true)}
-          referrerPolicy="no-referrer-when-downgrade"
-          allow="accelerometer; gyroscope; autoplay; clipboard-write; encrypted-media; picture-in-picture"
-          style={{
-            width: "100%",
-            height: "calc(100% + 76px)",
-            transform: "translateY(-76px)",
-          }}
-          className={`border-0 transition-opacity duration-300 ${
-            moveMode === "nmpz" ? "pointer-events-none" : ""
-          } ${iframeLoaded ? "opacity-100" : "opacity-0"}`}
-        />
-        {!iframeLoaded && (
+        {!panoResolving && (
+          <iframe
+            key={`${lat}-${lng}-${resolvedPano ?? "loc"}-${combinedNonce}`}
+            title="Atlas Drop 360 Street View Camera"
+            src={src}
+            loading="eager"
+            onLoad={() => setIframeLoaded(true)}
+            referrerPolicy="no-referrer-when-downgrade"
+            allow="accelerometer; gyroscope; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+            style={{
+              width: "100%",
+              height: "calc(100% + 76px)",
+              transform: "translateY(-76px)",
+            }}
+            className={`border-0 transition-opacity duration-300 ${
+              moveMode === "nmpz" ? "pointer-events-none" : ""
+            } ${iframeLoaded ? "opacity-100" : "opacity-0"}`}
+          />
+        )}
+        {(panoResolving || !iframeLoaded) && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#09150c]/95 pointer-events-none">
             <div className="relative flex items-center justify-center">
               <div className="absolute w-16 h-16 rounded-full border-2 border-[#4ade80]/30 animate-ping" />

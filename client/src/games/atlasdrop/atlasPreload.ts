@@ -307,8 +307,22 @@ async function searchSingleImage(lat: number, lng: number, radius: number): Prom
   }
 }
 
-export async function resolvePanoId(lat: number, lng: number): Promise<string | null> {
-  const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+function isOfficialRoadPanoId(pano: string): boolean {
+  if (!pano) return false;
+  // User-uploaded / indoor business photospheres use CAoS..., AF1Qip..., or F:- prefixes
+  if (pano.startsWith("CAoS") || pano.startsWith("AF1Qip") || pano.startsWith("F:-")) {
+    return false;
+  }
+  return true;
+}
+
+export async function resolvePanoId(
+  lat: number,
+  lng: number,
+  options?: { roadsOnly?: boolean }
+): Promise<string | null> {
+  const roadsOnly = options?.roadsOnly !== false;
+  const key = `${lat.toFixed(5)},${lng.toFixed(5)}:${roadsOnly ? "r" : "a"}`;
   const cachedMem = coordToPanoMem.get(key);
   if (cachedMem) return cachedMem;
   const pending = coordToPanoInflight.get(key);
@@ -316,9 +330,10 @@ export async function resolvePanoId(lat: number, lng: number): Promise<string | 
 
   const job = (async () => {
     let fallbackPano: string | null = null;
-    for (const radius of [80, 400, 1500, 3500]) {
+    for (const radius of [80, 350, 1200, 3500, 6000]) {
       const pano = await searchSingleImage(lat, lng, radius);
       if (!pano) continue;
+      if (roadsOnly && !isOfficialRoadPanoId(pano)) continue;
       if (!fallbackPano) fallbackPano = pano;
       // Ensure we land on an outdoor connected road (links.length > 0), not an indoor/static photosphere
       const meta = await fetchPanoMeta(pano);
@@ -327,7 +342,7 @@ export async function resolvePanoId(lat: number, lng: number): Promise<string | 
         return pano;
       }
     }
-    if (fallbackPano) {
+    if (!roadsOnly && fallbackPano) {
       coordToPanoMem.set(key, fallbackPano);
       return fallbackPano;
     }

@@ -51,6 +51,7 @@ type AtlasRegion =
 
 type AtlasMoveMode = "moving" | "no_move" | "nmpz";
 type AtlasMode = "points" | "hp_duel" | "team_2v2";
+type AtlasLocationPack = "roads" | "famous_places" | "all";
 
 interface AtlasDropView {
   roundId: string;
@@ -58,6 +59,7 @@ interface AtlasDropView {
   region?: AtlasRegion;
   countryFilter?: string | null;
   moveMode?: AtlasMoveMode;
+  locationPack?: AtlasLocationPack;
   onlyMovable?: boolean;
   difficulty?: "easy" | "medium" | "hard" | "mixed";
   phase: "GUESSING" | "ROUND_REVEAL";
@@ -468,6 +470,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
       mode: AtlasMode;
       region: AtlasRegion;
       moveMode: AtlasMoveMode;
+      locationPack: AtlasLocationPack;
       onlyMovable: boolean;
       timePerRound: number;
     }>
@@ -502,6 +505,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             lng={view.cameraCoords.lng}
             round={view.round}
             moveMode={currentMoveMode}
+            roadsOnly={(view.locationPack ?? "roads") !== "famous_places" && view.onlyMovable !== false}
             compassNonce={compassNonce}
             resetNonce={resetNonce}
           />
@@ -1130,6 +1134,42 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
                   >
                     {gm.id === "team_2v2" && <Users className="w-3 h-3" />}
                     <span>{gm.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs">
+              <div>
+                <span className="font-bold text-white">Location Pack: </span>
+                <span className="text-white/70">
+                  {(view.locationPack ?? "roads") === "famous_places"
+                    ? "Famous Places & Landmarks"
+                    : (view.locationPack ?? "roads") === "all"
+                      ? "All Locations (Roads + Landmarks)"
+                      : "Outdoor Roads Only (Default — No Buildings)"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { id: "roads", label: "Roads Only" },
+                    { id: "famous_places", label: "Famous Places" },
+                    { id: "all", label: "All" },
+                  ] as const
+                ).map((pack) => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    disabled={!isHost && room.players.length > 1}
+                    onClick={() => applyMapConfig({ locationPack: pack.id })}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
+                      (view.locationPack ?? "roads") === pack.id
+                        ? "bg-[#228b3b] border-[#4ade80]/60 text-white"
+                        : "bg-black/30 border-white/15 text-white/75 hover:text-white"
+                    }`}
+                  >
+                    {pack.label}
                   </button>
                 ))}
               </div>

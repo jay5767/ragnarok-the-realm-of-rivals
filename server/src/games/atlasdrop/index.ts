@@ -20,11 +20,13 @@ export type AtlasRegion =
   | "africa"
   | "oceania";
 export type AtlasMoveMode = "moving" | "no_move" | "nmpz";
+export type AtlasLocationPack = "roads" | "famous_places" | "all";
 
 export interface AtlasDropSettings {
   mode: AtlasDropMode;
   region: AtlasRegion;
   moveMode: AtlasMoveMode;
+  locationPack?: AtlasLocationPack;
   rounds: number;
   timePerRound: number;
   difficulty: "easy" | "medium" | "hard" | "mixed";
@@ -88,6 +90,7 @@ export const atlasDropSettingsSchema = z.object({
   mode: z.enum(["points", "hp_duel", "team_2v2"]),
   region: z.enum(["world", "europe", "asia", "north_america", "south_america", "africa", "oceania"]),
   moveMode: z.enum(["moving", "no_move", "nmpz"]),
+  locationPack: z.enum(["roads", "famous_places", "all"]).optional(),
   rounds: z.coerce.number().int().min(3).max(10),
   timePerRound: z.coerce.number().int().min(15).max(180),
   difficulty: z.enum(["easy", "medium", "hard", "mixed"]),
@@ -100,6 +103,7 @@ const DEFAULT_SETTINGS: AtlasDropSettings = {
   mode: "points",
   region: "world",
   moveMode: "moving",
+  locationPack: "roads",
   rounds: 5,
   timePerRound: 42,
   difficulty: "mixed",
@@ -196,6 +200,16 @@ export const ATLAS_DROP_META: GameMeta = {
       type: "boolean",
     },
     {
+      key: "locationPack",
+      label: "Location Pack",
+      type: "select",
+      options: [
+        { value: "roads", label: "Roads Only (Default)", description: "Only outdoor drivable Street View roads—never inside buildings." },
+        { value: "famous_places", label: "Famous Places", description: "Iconic world landmarks, monuments, and famous plazas." },
+        { value: "all", label: "All Locations", description: "Mix of outdoor roads and famous landmarks." },
+      ],
+    },
+    {
       key: "onlyMovable",
       label: "Movable Street View Roads Only",
       type: "boolean",
@@ -272,12 +286,22 @@ function buildDeck(
   region: AtlasRegion,
   count: number,
   countryFilter?: string,
-  onlyMovable = true
+  onlyMovable = true,
+  locationPack: AtlasLocationPack = "roads"
 ): AtlasLocation[] {
-  const source = onlyMovable
-    ? ATLAS_LOCATIONS.filter((l) => l.movable)
-    : ATLAS_LOCATIONS;
-  let regionalPool = source.length > 0 ? source : ATLAS_LOCATIONS;
+  const byPack = ATLAS_LOCATIONS.filter((l) => {
+    const cat = l.category ?? "famous";
+    if (locationPack === "roads") return cat === "road" && l.movable;
+    if (locationPack === "famous_places") return cat === "famous";
+    return true;
+  });
+  const packPool = byPack.length > 0 ? byPack : ATLAS_LOCATIONS;
+  const source = onlyMovable && locationPack !== "famous_places"
+    ? packPool.filter((l) => l.movable)
+    : onlyMovable
+      ? packPool.filter((l) => l.movable)
+      : packPool;
+  let regionalPool = source.length > 0 ? source : packPool;
   if (countryFilter && countryFilter.trim()) {
     const byCountry = regionalPool.filter(
       (l) => l.country.toLowerCase() === countryFilter.trim().toLowerCase()
@@ -513,7 +537,8 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       settings.region,
       settings.rounds,
       settings.countryFilter,
-      settings.onlyMovable !== false
+      settings.onlyMovable !== false,
+      settings.locationPack ?? "roads"
     );
     const scores: Record<string, number> = {};
     const roundScores: Record<string, number[]> = {};
@@ -631,6 +656,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
         ...(raw.mode !== undefined ? { mode: raw.mode } : {}),
         ...(raw.region !== undefined ? { region: raw.region } : {}),
         ...(raw.moveMode !== undefined ? { moveMode: raw.moveMode } : {}),
+        ...(raw.locationPack !== undefined ? { locationPack: raw.locationPack } : {}),
         ...(raw.timePerRound !== undefined ? { timePerRound: raw.timePerRound } : {}),
         ...(raw.difficulty !== undefined ? { difficulty: raw.difficulty } : {}),
         ...(raw.onlyMovable !== undefined ? { onlyMovable: raw.onlyMovable } : {}),
@@ -645,7 +671,8 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
         nextSettings.region,
         nextSettings.rounds,
         nextSettings.countryFilter,
-        nextSettings.onlyMovable !== false
+        nextSettings.onlyMovable !== false,
+        nextSettings.locationPack ?? "roads"
       );
       const resetScores: Record<string, number> = {};
       const resetRoundScores: Record<string, number[]> = {};
@@ -706,6 +733,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       region: state.settings.region,
       countryFilter: state.settings.countryFilter ?? null,
       moveMode: state.settings.moveMode,
+      locationPack: state.settings.locationPack ?? "roads",
       onlyMovable: state.settings.onlyMovable !== false,
       difficulty: state.settings.difficulty,
       phase: state.phase,
