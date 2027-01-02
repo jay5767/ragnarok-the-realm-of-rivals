@@ -40,7 +40,7 @@ export function ProfilePage() {
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
   const [data, setData] = useState<ProfileData | null>(null);
   const [displayName, setDisplayName] = useState("");
-  const [avatarKey, setAvatarKey] = useState("pixel-1");
+  const [avatarKey, setAvatarKey] = useState("noobie");
   const [saving, setSaving] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);

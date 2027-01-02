@@ -180,11 +180,12 @@ export const AVATAR_CATALOG: readonly AvatarPreset[] = [
   { id: "cloudcrest", label: "Red Cloud", bg: "#09090b", accent: "#ef4444", glow: "#dc2626", categories: ["cool", "others"], motion: "cloud-drift", fx: "red-mist" },
   { id: "royalcrown", label: "Neon Crown", bg: "#2e1065", accent: "#e879f9", glow: "#c026d3", categories: ["others", "cool"], motion: "royal-pulse", fx: "royal-sparkles" },
 
-  // Fallback monochrome initials
+  // Default Noobie rookie icon & fallback monochrome initials
+  { id: "noobie", label: "Noobie", bg: "#14532d", accent: "#86efac", glow: "#22c55e", categories: ["popular", "chibi", "others"], motion: "hero-bob", fx: "star-twinkle" },
   { id: "initials", label: "Initials", bg: "#27272a", accent: "#f4f4f5", glow: "#a1a1aa", categories: ["others"], motion: "chill-vibe", fx: "none" },
 ] as const;
 
-export const DEFAULT_AVATAR_ID = "luffy";
+export const DEFAULT_AVATAR_ID = "noobie";
 
 export const MAX_CUSTOM_AVATAR_LENGTH = 28_000;
 
@@ -210,9 +211,10 @@ export function sanitizeAvatarId(id?: string | null): string {
     const trimmed = id.trim();
     if (isCustomAvatarDataUrl(trimmed)) return trimmed;
     const lower = trimmed.toLowerCase();
+    if (lower === "pixel-1") return DEFAULT_AVATAR_ID;
     if (AVATAR_ID_SET.has(lower)) return lower;
   }
-  return "initials";
+  return DEFAULT_AVATAR_ID;
 }
 
 export function getAvatarPreset(id?: string | null): AvatarPreset {

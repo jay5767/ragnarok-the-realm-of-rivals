@@ -64,15 +64,15 @@ const VOLUMES_KEY = "ragnarok-voice-local-volumes";
 const LOCAL_MUTES_KEY = "ragnarok-voice-local-mutes";
 
 function parseParticipantMeta(raw?: string): { playerId: string; avatarKey: string } {
-  if (!raw) return { playerId: "", avatarKey: "pixel-1" };
+  if (!raw) return { playerId: "", avatarKey: "noobie" };
   try {
     const parsed = JSON.parse(raw) as { playerId?: unknown; avatarKey?: unknown };
     return {
       playerId: typeof parsed.playerId === "string" ? parsed.playerId : "",
-      avatarKey: typeof parsed.avatarKey === "string" ? parsed.avatarKey : "pixel-1",
+      avatarKey: typeof parsed.avatarKey === "string" ? parsed.avatarKey : "noobie",
     };
   } catch {
-    return { playerId: "", avatarKey: "pixel-1" };
+    return { playerId: "", avatarKey: "noobie" };
   }
 }
 

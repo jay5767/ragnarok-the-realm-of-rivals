@@ -182,7 +182,7 @@ export class PgDataStore implements IDataStore {
             playerId,
             input.email ? input.email.toLowerCase() : null,
             input.displayName,
-            input.avatarKey ?? "pixel-1",
+            input.avatarKey ?? "noobie",
             input.googleSub ?? null,
             input.githubId ?? null,
           ]

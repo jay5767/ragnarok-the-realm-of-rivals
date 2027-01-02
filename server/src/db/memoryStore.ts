@@ -225,7 +225,7 @@ export class MemoryDataStore implements IDataStore {
       playerId: this.allocatePlayerId(),
       email: input.email ? input.email.toLowerCase() : null,
       displayName: input.displayName,
-      avatarKey: input.avatarKey ?? "pixel-1",
+      avatarKey: input.avatarKey ?? "noobie",
       googleSub: input.googleSub ?? null,
       githubId: input.githubId ?? null,
       isDisabled: false,

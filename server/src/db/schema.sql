@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
   player_id TEXT UNIQUE,
   email TEXT UNIQUE,
   display_name TEXT NOT NULL,
-  avatar_key TEXT NOT NULL DEFAULT 'pixel-1',
+  avatar_key TEXT NOT NULL DEFAULT 'noobie',
   google_sub TEXT UNIQUE,
   github_id TEXT UNIQUE,
   is_disabled BOOLEAN NOT NULL DEFAULT FALSE,

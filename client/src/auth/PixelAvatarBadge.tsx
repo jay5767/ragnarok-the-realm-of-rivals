@@ -29,9 +29,10 @@ export function PixelAvatarBadge({
       />
     );
   }
-  if (!avatarKey.startsWith("pixel-")) {
+  if (!avatarKey || avatarKey === "pixel-1" || !avatarKey.startsWith("pixel-")) {
     const mappedSize = size <= 26 ? "xs" : size <= 36 ? "sm" : size <= 48 ? "md" : "lg";
-    return <PlayerAvatar avatarId={avatarKey} initials="ME" size={mappedSize} animated={animated} />;
+    const resolvedId = !avatarKey || avatarKey === "pixel-1" ? "noobie" : avatarKey;
+    return <PlayerAvatar avatarId={resolvedId} initials="NB" size={mappedSize} animated={animated} />;
   }
   const idx = Math.max(0, Number(avatarKey.replace("pixel-", "")) - 1) % PIXEL_COLORS.length;
   const color = PIXEL_COLORS[idx] ?? "#6366f1";

@@ -82,7 +82,7 @@ describe("shared utils", () => {
     expect(isCustomAvatarDataUrl(validPhoto)).toBe(true);
     expect(sanitizeAvatarId(validPhoto)).toBe(validPhoto);
 
-    // Reject dangerous SVG or oversize payloads
-    expect(sanitizeAvatarId("data:image/svg+xml;base64,PHN2Zy8+")).toBe("initials");
+    // Reject dangerous SVG or oversize payloads (falls back to default Noobie avatar)
+    expect(sanitizeAvatarId("data:image/svg+xml;base64,PHN2Zy8+")).toBe("noobie");
   });
 });

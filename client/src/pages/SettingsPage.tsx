@@ -95,7 +95,7 @@ export function SettingsPage() {
 
   const [section, setSection] = useState<SettingsSection>("account");
   const [username, setUsername] = useState(user?.displayName ?? "");
-  const [avatarKey, setAvatarKey] = useState(user?.avatarKey ?? "pixel-1");
+  const [avatarKey, setAvatarKey] = useState(user?.avatarKey ?? "noobie");
   const [savingAccount, setSavingAccount] = useState(false);
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [showSecurityModal, setShowSecurityModal] = useState(false);
