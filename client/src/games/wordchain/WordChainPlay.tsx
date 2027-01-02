@@ -58,7 +58,7 @@ interface WordChainView {
 }
 
 export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
-  const { leaveRoom } = useSocket();
+  const { leaveRoom, getServerNow } = useSocket();
   const { playSound } = useSound();
   const view = room.gameView as WordChainView | null;
 
@@ -80,13 +80,13 @@ export default function WordChainPlay({ room, sendAction }: GamePlayProps) {
       return;
     }
     const update = () => {
-      const rem = Math.max(0, Math.ceil((view.turnDeadline! - Date.now()) / 1000));
+      const rem = Math.max(0, Math.ceil((view.turnDeadline! - getServerNow()) / 1000));
       setSecondsLeft(rem);
     };
     update();
-    const id = window.setInterval(update, 200);
+    const id = window.setInterval(update, 100);
     return () => window.clearInterval(id);
-  }, [view?.turnDeadline, view?.turnTotalSec]);
+  }, [view?.turnDeadline, view?.turnTotalSec, getServerNow]);
 
   useEffect(() => {
     setWordInput("");

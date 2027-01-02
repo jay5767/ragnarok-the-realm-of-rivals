@@ -175,6 +175,7 @@ function removeSessionToken(code: string): void {
 export function SocketProvider({ children }: { children: ReactNode }) {
   const { showToast } = useToast();
   const [connected, setConnected] = useState(false);
+  const [socketReady, setSocketReady] = useState(false);
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [reactions, setReactions] = useState<ReactionBurst[]>([]);
   const [roomInvites, setRoomInvites] = useState<FriendRoomInvite[]>([]);
@@ -196,6 +197,9 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         const estimatedOffset = res.serverNow - (res.clientSentAt + rtt / 2);
         samples.push(estimatedOffset);
         completed++;
+        if (completed === 1) {
+          setClockOffsetMs(estimatedOffset);
+        }
         if (completed < 3) {
           window.setTimeout(pingOnce, 20);
         } else {
@@ -223,6 +227,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       timeout: 20000,
     });
     socketRef.current = sock;
+    setSocketReady(true);
 
     sock.on("connect", () => {
       setConnected(true);
@@ -687,7 +692,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         sock.off("global_chat:slowmode", onSlowmode);
       };
     },
-    []
+    [socketReady]
   );
 
   const subscribeGlobalChatLobby = useCallback(
@@ -719,7 +724,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         sock.off("global_chat:channel_counts", onCounts);
       };
     },
-    []
+    [socketReady]
   );
 
   const emitGlobalChatTyping = useCallback((channelId: string, isTyping: boolean) => {
@@ -877,7 +882,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         sock.off("dm:block_changed", onBlk);
       };
     },
-    []
+    [socketReady]
   );
 
   const emitDmTyping = useCallback((conversationId: string, isTyping: boolean) => {

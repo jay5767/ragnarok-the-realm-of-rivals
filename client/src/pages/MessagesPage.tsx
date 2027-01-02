@@ -265,7 +265,27 @@ export function MessagesPage() {
           }
           setPeerTyping(false);
         }
-        void loadConversations();
+        setConversations((prev) => {
+          if (!prev.some((c) => c.id === msg.conversationId)) {
+            void loadConversations();
+            return prev;
+          }
+          return prev
+            .map((c) =>
+              c.id === msg.conversationId
+                ? {
+                    ...c,
+                    lastMessagePreview: msg.content ? msg.content.slice(0, 80) : "📷 Image",
+                    lastMessageAt: msg.createdAt,
+                    unreadCount:
+                      msg.senderId !== user.id && msg.conversationId !== selectedConvId
+                        ? c.unreadCount + 1
+                        : c.unreadCount,
+                  }
+                : c
+            )
+            .sort((a, b) => (b.lastMessageAt || "").localeCompare(a.lastMessageAt || ""));
+        });
       },
       onEdited: (raw) => {
         const updated = raw as DmMessageItem;
@@ -444,37 +464,86 @@ export function MessagesPage() {
     }
 
     if (!trimmed && !imagePreview) return;
-    setSending(true);
+    if (!user) return;
+    const convId = selectedConvId;
+    const currentImage = imagePreview;
+    const currentReply = replyTarget;
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const nowIso = new Date().toISOString();
+    const optimisticMsg: DmMessageItem = {
+      id: tempId,
+      conversationId: convId,
+      senderId: user.id,
+      senderDisplayName: user.displayName,
+      senderAvatarKey: user.avatarKey,
+      content: trimmed,
+      imageData: currentImage,
+      replyToId: currentReply?.id ?? null,
+      replyTo: currentReply
+        ? {
+            id: currentReply.id,
+            senderId: currentReply.senderId,
+            senderDisplayName: currentReply.senderDisplayName,
+            content: currentReply.content,
+            deleted: Boolean(currentReply.deletedAt),
+          }
+        : null,
+      reactions: [],
+      editedAt: null,
+      deletedAt: null,
+      createdAt: nowIso,
+    };
+
+    setMessages((prev) => [...prev, optimisticMsg]);
+    setInputText("");
+    setImagePreview(null);
+    setReplyTarget(null);
+    emitDmTyping(convId, false);
+    setConversations((prev) =>
+      prev
+        .map((c) =>
+          c.id === convId
+            ? {
+                ...c,
+                lastMessagePreview: trimmed ? trimmed.slice(0, 80) : "📷 Image",
+                lastMessageAt: nowIso,
+              }
+            : c
+        )
+        .sort((a, b) => (b.lastMessageAt || "").localeCompare(a.lastMessageAt || ""))
+    );
+
     try {
       const res = await apiFetch(
-        `/api/dm/conversations/${encodeURIComponent(selectedConvId)}/messages`,
+        `/api/dm/conversations/${encodeURIComponent(convId)}/messages`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             content: trimmed,
-            imageData: imagePreview,
-            replyToId: replyTarget?.id ?? null,
+            imageData: currentImage,
+            replyToId: currentReply?.id ?? null,
           }),
         }
       );
       const data = await res.json();
       if (res.ok && data.ok && data.message) {
-        setMessages((prev) =>
-          prev.some((m) => m.id === data.message.id) ? prev : [...prev, data.message]
-        );
-        setInputText("");
-        setImagePreview(null);
-        setReplyTarget(null);
-        emitDmTyping(selectedConvId, false);
-        void loadConversations();
+        const sent = data.message as DmMessageItem;
+        setMessages((prev) => {
+          const alreadyHasReal = prev.some((m) => m.id === sent.id);
+          return alreadyHasReal
+            ? prev.filter((m) => m.id !== tempId)
+            : prev.map((m) => (m.id === tempId ? sent : m));
+        });
       } else {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setInputText(trimmed);
         showToast(data.error ?? "Failed to send message.", "error");
       }
     } catch {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setInputText(trimmed);
       showToast("Network error while sending message.", "error");
-    } finally {
-      setSending(false);
     }
   };
 

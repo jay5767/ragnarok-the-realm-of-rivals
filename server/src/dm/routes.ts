@@ -178,10 +178,14 @@ export function createDmRouter(opts: {
     if (!conv || !peerId) {
       return res.status(403).json({ ok: false, error: "You do not have access to this conversation." });
     }
-    if (await store.isBlockedEitherWay(user.id, peerId)) {
+    const [blocked, friends] = await Promise.all([
+      store.isBlockedEitherWay(user.id, peerId),
+      store.areFriends(user.id, peerId),
+    ]);
+    if (blocked) {
       return res.status(403).json({ ok: false, error: "Messaging is unavailable because one of you has blocked the other." });
     }
-    if (!(await store.areFriends(user.id, peerId))) {
+    if (!friends) {
       return res.status(403).json({ ok: false, error: "You must be friends to send messages." });
     }
 
@@ -207,8 +211,12 @@ export function createDmRouter(opts: {
 
     emitToConversation?.(conv.id, "dm:message", message);
     emitToUser?.(peerId, "dm:message", message);
-    const peerUnread = await store.countTotalDmUnread(peerId);
-    emitToUser?.(peerId, "dm:unread", { unreadCount: peerUnread, conversationId: conv.id });
+    void store
+      .countTotalDmUnread(peerId)
+      .then((peerUnread) => {
+        emitToUser?.(peerId, "dm:unread", { unreadCount: peerUnread, conversationId: conv.id });
+      })
+      .catch(() => {});
 
     void notifyUser?.({
       userId: peerId,

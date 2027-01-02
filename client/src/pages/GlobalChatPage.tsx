@@ -546,47 +546,86 @@ export function GlobalChatPage() {
 
   const sendMessage = async (overrideText?: string) => {
     const trimmed = (overrideText ?? input).trim();
-    if (!trimmed || sending || !user) return;
-    setSending(true);
+    if (!trimmed || !user) return;
+    const targetChannel = activeChannelId;
+    const currentReply = replyTo;
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const optimisticMsg: GlobalChatMessage = {
+      id: tempId,
+      channelId: targetChannel,
+      senderId: user.id,
+      senderPlayerId: user.playerId,
+      senderDisplayName: user.displayName,
+      senderAvatarKey: user.avatarKey,
+      content: trimmed,
+      replyTo: currentReply
+        ? {
+            id: currentReply.id,
+            senderId: currentReply.senderId,
+            senderDisplayName: currentReply.senderDisplayName,
+            content: currentReply.content,
+            deleted: Boolean(currentReply.deletedAt),
+          }
+        : null,
+      reactions: [],
+      editedAt: null,
+      deletedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+
     setError(null);
+    if (!overrideText) setInput("");
+    setReplyTo(null);
     stopTypingSignal();
+    setMessages((prev) => {
+      const next = [...prev, optimisticMsg];
+      channelCacheRef.current[targetChannel] = {
+        messages: next,
+        hasMore: channelCacheRef.current[targetChannel]?.hasMore ?? hasMore,
+        loaded: true,
+      };
+      return next;
+    });
+    window.requestAnimationFrame(() => scrollToBottom(true));
+
     try {
       const res = await apiFetch(
-        `/api/global-chat/channels/${encodeURIComponent(activeChannelId)}/messages`,
+        `/api/global-chat/channels/${encodeURIComponent(targetChannel)}/messages`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             content: trimmed,
-            replyToId: replyTo?.id ?? null,
+            replyToId: currentReply?.id ?? null,
           }),
         }
       );
       const data = await res.json();
       if (!res.ok) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        if (!overrideText) setInput(trimmed);
         setError(data?.error || "Could not send message.");
         return;
       }
-      if (!overrideText) setInput("");
-      setReplyTo(null);
       if (data.message) {
         const sent = data.message as GlobalChatMessage;
         setMessages((prev) => {
-          if (prev.some((m) => m.id === sent.id)) return prev;
-          const next = [...prev, sent];
-          channelCacheRef.current[activeChannelId] = {
+          const alreadyHasReal = prev.some((m) => m.id === sent.id);
+          const next = alreadyHasReal
+            ? prev.filter((m) => m.id !== tempId)
+            : prev.map((m) => (m.id === tempId ? sent : m));
+          channelCacheRef.current[targetChannel] = {
             messages: next,
-            hasMore: channelCacheRef.current[activeChannelId]?.hasMore ?? hasMore,
+            hasMore: channelCacheRef.current[targetChannel]?.hasMore ?? hasMore,
             loaded: true,
           };
           return next;
         });
-        window.requestAnimationFrame(() => scrollToBottom(true));
       }
     } catch {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      if (!overrideText) setInput(trimmed);
       setError("Failed to send message. Check your connection.");
-    } finally {
-      setSending(false);
     }
   };
 
