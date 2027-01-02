@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronUp, Compass } from "lucide-react";
+import { Compass } from "lucide-react";
 import {
   fetchPanoMeta,
   getDecodedTileFromMemory,
@@ -355,7 +355,7 @@ export function FastStreetViewCanvas({
     function schedulePanoTiles(lp: LivePano) {
       const maxDesiredZ = Math.min(
         lp.meta.layout.maxZ,
-        fov < 0.4 ? 4 : fov < 0.8 ? 3 : 2
+        fov < 0.72 ? 4 : 3
       );
       const fwd = camForwardInImageFrame(lp);
 
@@ -850,14 +850,14 @@ export function FastStreetViewCanvas({
         </div>
       )}
 
-      {/* Projected Bottom-Center Directional Road Chevrons (Moving Mode) */}
+      {/* WorldGuessr / Google Street View Flat Perspective Road Chevrons */}
       {ready && moveMode === "moving" && navLinks.length > 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-24 sm:bottom-14 z-20 flex items-center justify-center">
-          <div className="relative w-44 h-20 sm:w-64 sm:h-28">
+        <div className="pointer-events-none absolute inset-x-0 bottom-20 sm:bottom-10 z-20 flex items-center justify-center">
+          <div className="relative w-52 h-24 sm:w-72 sm:h-32">
             {navLinks.map(({ link, relDeg }) => {
               const rad = (relDeg - 90) * D2R;
-              const rx = Math.cos(rad) * 44 + 50;
-              const ry = Math.sin(rad) * 32 + 54;
+              const rx = Math.cos(rad) * 42 + 50;
+              const ry = Math.sin(rad) * 34 + 54;
               return (
                 <button
                   key={link.pano}
@@ -874,11 +874,28 @@ export function FastStreetViewCanvas({
                   style={{
                     left: `${rx}%`,
                     top: `${ry}%`,
-                    transform: `translate(-50%, -50%) rotate(${Math.round(relDeg)}deg)`,
+                    transform: `translate(-50%, -50%) perspective(240px) rotateX(56deg) rotate(${Math.round(relDeg)}deg)`,
                   }}
-                  className="pointer-events-auto absolute w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-[#1d5e2a]/95 border border-white/40 hover:border-[#4ade80] text-white shadow-xl backdrop-blur-sm flex items-center justify-center transition-all hover:scale-110 active:scale-95 cursor-pointer"
+                  className="pointer-events-auto absolute w-12 h-12 flex items-center justify-center text-white/90 hover:text-white transition-transform duration-150 hover:scale-125 active:scale-95 cursor-pointer drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]"
                 >
-                  <ChevronUp className="w-6 h-6 text-white drop-shadow" />
+                  <svg viewBox="0 0 36 36" className="w-10 h-10" aria-hidden="true">
+                    <path
+                      d="M7 23 L18 11 L29 23"
+                      fill="none"
+                      stroke="rgba(0,0,0,0.55)"
+                      strokeWidth="7.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M7 23 L18 11 L29 23"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </button>
               );
             })}

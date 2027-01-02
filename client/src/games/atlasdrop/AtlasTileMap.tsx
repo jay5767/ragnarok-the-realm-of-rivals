@@ -427,34 +427,36 @@ export function AtlasTileMap({
         className="w-full h-full"
         style={{ cursor: interactive ? "crosshair" : "grab" }}
       />
-      {/* Modern Top-Right Map Layer Switcher (Road / Terrain / Sat) */}
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        className="absolute top-2 right-2 z-[401] inline-flex items-center rounded-lg bg-[#0b1610]/88 backdrop-blur-md border border-white/20 p-0.5 shadow-lg"
-      >
-        {(
-          [
-            { id: "m", label: "Map" },
-            { id: "p", label: "Terrain" },
-            { id: "y", label: "Sat" },
-          ] as const
-        ).map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => setMapLayerStyle(opt.id)}
-            className={`px-1.5 py-0.5 rounded-[5px] text-[9px] font-extrabold transition-colors cursor-pointer ${
-              mapLayerStyle === opt.id
-                ? "bg-[#228b3b] text-white"
-                : "text-white/75 hover:text-white hover:bg-white/10"
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
+      {/* Modern Top-Right Map Layer Switcher (shown when expanded or full-size so small corner stays clean) */}
+      {(!widthPx || widthPx >= 320) && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-2 right-2 z-[401] inline-flex items-center rounded-lg bg-[#0b1610]/88 backdrop-blur-md border border-white/20 p-0.5 shadow-lg"
+        >
+          {(
+            [
+              { id: "m", label: "Map" },
+              { id: "p", label: "Terrain" },
+              { id: "y", label: "Sat" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setMapLayerStyle(opt.id)}
+              className={`px-1.5 py-0.5 rounded-[5px] text-[9px] font-extrabold transition-colors cursor-pointer ${
+                mapLayerStyle === opt.id
+                  ? "bg-[#228b3b] text-white"
+                  : "text-white/75 hover:text-white hover:bg-white/10"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
       {showResetButton && (
         <button
           type="button"
