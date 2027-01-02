@@ -106,7 +106,6 @@ export function FastStreetViewCanvas({
   const [ready, setReady] = useState(false);
   const [movingStep, setMovingStep] = useState(false);
   const [navLinks, setNavLinks] = useState<Array<{ link: RoadLink; relDeg: number }>>([]);
-  const [roadTapFx, setRoadTapFx] = useState<{ x: number; y: number; key: number } | null>(null);
 
   const moveModeRef = useRef(moveMode);
   moveModeRef.current = moveMode;
@@ -650,12 +649,6 @@ export function FastStreetViewCanvas({
             ((((yaw + relX * fov * aspect) / D2R) % 360) + 360) % 360;
           const link = pickBestLink(clickYawDeg, 85);
           if (link) {
-            setRoadTapFx({
-              x: e.clientX - rect.left,
-              y: e.clientY - rect.top,
-              key: Date.now(),
-            });
-            window.setTimeout(() => setRoadTapFx(null), 380);
             void stepToPano(link.pano, link.heading);
           }
         }
@@ -826,17 +819,6 @@ export function FastStreetViewCanvas({
           moveMode === "nmpz" ? "pointer-events-none cursor-default" : "cursor-grab active:cursor-grabbing"
         }`}
       />
-
-      {roadTapFx && (
-        <div
-          key={roadTapFx.key}
-          aria-hidden="true"
-          style={{ left: roadTapFx.x, top: roadTapFx.y }}
-          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-20"
-        >
-          <span className="block w-12 h-6 rounded-full border-2 border-[#4ade80] bg-[#4ade80]/25 animate-ping shadow-[0_0_16px_rgba(74,222,128,0.75)]" />
-        </div>
-      )}
 
       {!ready && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#09150c]/95 pointer-events-none">
