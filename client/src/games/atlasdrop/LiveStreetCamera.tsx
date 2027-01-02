@@ -136,12 +136,12 @@ export function LiveStreetCamera({
     setZoom((z) => Math.max(1, Math.min(2.8, Number((z + delta).toFixed(2)))));
   };
 
-  // Use instant WebGL FastStreetViewCanvas as primary renderer for ALL modes
-  // (pre-cached tiles, smooth road gliding, outdoor road-link filtering, no 3s iframe boot delay).
-  // Google Maps Embed iframe is used only as a fallback if FastStreetViewCanvas fails.
-  const shouldUseGlidingEmbed = useEmbedFallback && Boolean(mapsKey);
+  // For Moving & NMPZ when a Google Maps key is configured, use the official Google Street View Embed
+  // (identical HD graphics, native 3D road arrows, and smooth road gliding to WorldGuessr).
+  // For No-Move (where road arrows must stay locked) or when no key is available, use FastStreetViewCanvas.
+  const shouldUseGlidingEmbed = Boolean(mapsKey) && moveMode !== "no_move";
 
-  if (!shouldUseGlidingEmbed && !useEmbedFallback) {
+  if (!shouldUseGlidingEmbed) {
     return (
       <div className={`relative w-full h-full overflow-hidden bg-[#0b0c10] ${className}`}>
         <FastStreetViewCanvas
