@@ -2287,22 +2287,60 @@ export class PgDataStore implements IDataStore {
     replyToId?: string | null;
   }): Promise<DmMessageViewRecord> {
     const id = randomUUID();
-    await this.pool.query(
-      `INSERT INTO dm_messages (id, conversation_id, sender_id, content, image_data, reply_to_id)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, input.conversationId, input.senderId, input.content, input.imageData ?? null, input.replyToId ?? null]
-    );
-    await this.pool.query(
-      `UPDATE dm_conversations
-       SET last_message_at = NOW(),
-           user_a_last_read_at = CASE WHEN user_a_id = $2 THEN NOW() ELSE user_a_last_read_at END,
-           user_b_last_read_at = CASE WHEN user_b_id = $2 THEN NOW() ELSE user_b_last_read_at END
-       WHERE id = $1`,
-      [input.conversationId, input.senderId]
-    );
-    const created = await this.getDmMessageById(id, input.senderId);
-    if (!created) throw new Error("Failed to load created DM message");
-    return created;
+    const [res] = await Promise.all([
+      this.pool.query(
+        `WITH ins AS (
+           INSERT INTO dm_messages (id, conversation_id, sender_id, content, image_data, reply_to_id)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           RETURNING *
+         )
+         SELECT m.*,
+                u.display_name AS sender_display_name, u.avatar_key AS sender_avatar_key,
+                rm.sender_id AS reply_sender_id, ru.display_name AS reply_sender_name,
+                rm.content AS reply_content, rm.deleted_at AS reply_deleted_at
+         FROM ins m
+         JOIN users u ON u.id = m.sender_id
+         LEFT JOIN dm_messages rm ON rm.id = m.reply_to_id
+         LEFT JOIN users ru ON ru.id = rm.sender_id`,
+        [id, input.conversationId, input.senderId, input.content, input.imageData ?? null, input.replyToId ?? null]
+      ),
+      this.pool.query(
+        `UPDATE dm_conversations
+         SET last_message_at = NOW(),
+             user_a_last_read_at = CASE WHEN user_a_id = $2 THEN NOW() ELSE user_a_last_read_at END,
+             user_b_last_read_at = CASE WHEN user_b_id = $2 THEN NOW() ELSE user_b_last_read_at END
+         WHERE id = $1`,
+        [input.conversationId, input.senderId]
+      ),
+    ]);
+    const r = res.rows[0];
+    if (!r) throw new Error("Failed to load created DM message");
+    const replyId = r.reply_to_id ? String(r.reply_to_id) : null;
+    const replyTo =
+      replyId && r.reply_sender_name
+        ? {
+            id: replyId,
+            senderId: String(r.reply_sender_id ?? ""),
+            senderDisplayName: String(r.reply_sender_name),
+            content: r.reply_deleted_at ? "Message deleted" : String(r.reply_content ?? ""),
+            deleted: Boolean(r.reply_deleted_at),
+          }
+        : null;
+    return {
+      id: String(r.id),
+      conversationId: String(r.conversation_id),
+      senderId: String(r.sender_id),
+      senderDisplayName: String(r.sender_display_name),
+      senderAvatarKey: String(r.sender_avatar_key ?? "pixel-1"),
+      content: String(r.content ?? ""),
+      imageData: r.image_data ? String(r.image_data) : null,
+      replyToId: replyId,
+      replyTo,
+      reactions: [],
+      editedAt: null,
+      deletedAt: null,
+      createdAt: new Date(String(r.created_at)).toISOString(),
+    };
   }
 
   async editDmMessage(messageId: string, senderId: string, content: string): Promise<DmMessageViewRecord | null> {
@@ -3053,14 +3091,24 @@ export class PgDataStore implements IDataStore {
     replyToId?: string | null;
   }): Promise<GlobalChatMessageViewRecord> {
     const id = randomUUID();
-    await this.pool.query(
-      `INSERT INTO global_chat_messages (id, channel_id, sender_id, content, reply_to_id)
-       VALUES ($1, $2, $3, $4, $5)`,
+    const res = await this.pool.query(
+      `WITH ins AS (
+         INSERT INTO global_chat_messages (id, channel_id, sender_id, content, reply_to_id)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, channel_id, sender_id, content, edited_at, deleted_at, created_at, reply_to_id
+       )
+       SELECT m.id, m.channel_id, m.sender_id, m.content, m.edited_at, m.deleted_at, m.created_at,
+              u.player_id AS sender_player_id, u.display_name AS sender_display_name, u.avatar_key AS sender_avatar_key,
+              rm.id AS reply_id, rm.sender_id AS reply_sender_id, rm.content AS reply_content, rm.deleted_at AS reply_deleted_at,
+              ru.display_name AS reply_sender_name
+       FROM ins m
+       JOIN users u ON u.id = m.sender_id
+       LEFT JOIN global_chat_messages rm ON rm.id = m.reply_to_id
+       LEFT JOIN users ru ON ru.id = rm.sender_id`,
       [id, input.channelId, input.senderId, input.content, input.replyToId ?? null]
     );
-    const created = await this.getGlobalChatMessageById(id, input.senderId);
-    if (!created) throw new Error("Failed to load created global chat message");
-    return created;
+    if (!res.rows[0]) throw new Error("Failed to load created global chat message");
+    return this.mapGlobalChatMessageRow(res.rows[0], []);
   }
 
   async editGlobalChatMessage(

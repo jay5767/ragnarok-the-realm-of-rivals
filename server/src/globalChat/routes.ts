@@ -107,6 +107,7 @@ export function createGlobalChatRouter(opts: {
   const slowmodeByChannel = new Map<string, number>();
   const lastMessageAtByUserChannel = new Map<string, number>();
   const mutedUntilByUser = new Map<string, number>();
+  const sendRateMap = new Map<string, { count: number; resetAt: number }>();
 
   async function requireAuth(req: Request, res: Response): Promise<UserRecord | null> {
     const user = await resolveUserFromRequest(req, store, getConfig());
@@ -192,10 +193,17 @@ export function createGlobalChatRouter(opts: {
       }
     }
 
-    const lim = await store.checkAndIncrementRateLimit(`globalchat:send:${user.id}`, 30, 30_000);
-    if (!lim.allowed) {
+    // In-memory sliding window check avoids extra DB roundtrips on every chat message
+    const rlKey = `globalchat:send:${user.id}`;
+    const rlNow = Date.now();
+    const rlRec = sendRateMap.get(rlKey);
+    if (!rlRec || rlNow > rlRec.resetAt) {
+      sendRateMap.set(rlKey, { count: 1, resetAt: rlNow + 30_000 });
+    } else if (rlRec.count >= 30) {
       res.status(429).json({ ok: false, error: "You are sending messages too fast. Slow down a moment." });
       return;
+    } else {
+      rlRec.count += 1;
     }
 
     const parsed = messageBodySchema.safeParse(req.body);

@@ -61,6 +61,7 @@ export function createDmRouter(opts: {
 }): Router {
   const { store, getConfig, isUserOnline, emitToConversation, emitToUser, notifyUser } = opts;
   const router = express.Router();
+  const dmRateMap = new Map<string, { count: number; resetAt: number }>();
 
   const checkOnline = (userId: string, lastSeenAt: string): boolean => {
     if (isUserOnline?.(userId)) return true;
@@ -168,9 +169,14 @@ export function createDmRouter(opts: {
   router.post("/api/dm/conversations/:id/messages", requireCsrf, async (req, res) => {
     const user = await requireUser(req, res);
     if (!user) return;
-    const rl = await store.checkAndIncrementRateLimit(`dm_send:${user.id}`, 30, 30_000);
-    if (!rl.allowed) {
+    const dmNow = Date.now();
+    const dmRec = dmRateMap.get(user.id);
+    if (!dmRec || dmNow > dmRec.resetAt) {
+      dmRateMap.set(user.id, { count: 1, resetAt: dmNow + 30_000 });
+    } else if (dmRec.count >= 30) {
       return res.status(429).json({ ok: false, error: "You are sending messages too fast. Please slow down." });
+    } else {
+      dmRec.count += 1;
     }
 
     const conv = await store.getDmConversationById(req.params.id);
