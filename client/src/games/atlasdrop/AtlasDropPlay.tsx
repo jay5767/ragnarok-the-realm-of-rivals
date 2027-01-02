@@ -505,7 +505,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
             lng={view.cameraCoords.lng}
             round={view.round}
             moveMode={currentMoveMode}
-            roadsOnly={(view.locationPack ?? "roads") !== "famous_places" && view.onlyMovable !== false}
+            roadsOnly={view.onlyMovable !== false}
             compassNonce={compassNonce}
             resetNonce={resetNonce}
           />
@@ -1143,19 +1143,19 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
               <div>
                 <span className="font-bold text-white">Location Pack: </span>
                 <span className="text-white/70">
-                  {(view.locationPack ?? "roads") === "famous_places"
+                  {(view.locationPack ?? "all") === "famous_places"
                     ? "Famous Places & Landmarks"
-                    : (view.locationPack ?? "roads") === "all"
-                      ? "All Locations (Roads + Landmarks)"
-                      : "Outdoor Roads Only (Default — No Buildings)"}
+                    : (view.locationPack ?? "all") === "roads"
+                      ? "Highways & Scenic Roads"
+                      : "Outdoor Streets & Cities (Default — No Buildings)"}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
                 {(
                   [
-                    { id: "roads", label: "Roads Only" },
+                    { id: "all", label: "All Streets" },
                     { id: "famous_places", label: "Famous Places" },
-                    { id: "all", label: "All" },
+                    { id: "roads", label: "Highways" },
                   ] as const
                 ).map((pack) => (
                   <button
@@ -1164,7 +1164,7 @@ export function AtlasDropPlay({ room, sendAction }: GamePlayProps) {
                     disabled={!isHost && room.players.length > 1}
                     onClick={() => applyMapConfig({ locationPack: pack.id })}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
-                      (view.locationPack ?? "roads") === pack.id
+                      (view.locationPack ?? "all") === pack.id
                         ? "bg-[#228b3b] border-[#4ade80]/60 text-white"
                         : "bg-black/30 border-white/15 text-white/75 hover:text-white"
                     }`}

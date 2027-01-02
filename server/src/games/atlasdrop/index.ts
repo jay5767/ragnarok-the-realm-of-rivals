@@ -103,7 +103,7 @@ const DEFAULT_SETTINGS: AtlasDropSettings = {
   mode: "points",
   region: "world",
   moveMode: "moving",
-  locationPack: "roads",
+  locationPack: "all",
   rounds: 5,
   timePerRound: 42,
   difficulty: "mixed",
@@ -204,9 +204,9 @@ export const ATLAS_DROP_META: GameMeta = {
       label: "Location Pack",
       type: "select",
       options: [
-        { value: "roads", label: "Roads Only (Default)", description: "Only outdoor drivable Street View roads—never inside buildings." },
+        { value: "all", label: "Outdoor Streets & Cities (Default)", description: "Movable city streets, towns, and scenic roads—never inside buildings." },
         { value: "famous_places", label: "Famous Places", description: "Iconic world landmarks, monuments, and famous plazas." },
-        { value: "all", label: "All Locations", description: "Mix of outdoor roads and famous landmarks." },
+        { value: "roads", label: "Highways & Scenic Roads", description: "Highways, mountain passes, and rural coastal drives." },
       ],
     },
     {
@@ -287,7 +287,7 @@ function buildDeck(
   count: number,
   countryFilter?: string,
   onlyMovable = true,
-  locationPack: AtlasLocationPack = "roads"
+  locationPack: AtlasLocationPack = "all"
 ): AtlasLocation[] {
   const byPack = ATLAS_LOCATIONS.filter((l) => {
     const cat = l.category ?? "famous";
@@ -538,7 +538,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       settings.rounds,
       settings.countryFilter,
       settings.onlyMovable !== false,
-      settings.locationPack ?? "roads"
+      settings.locationPack ?? "all"
     );
     const scores: Record<string, number> = {};
     const roundScores: Record<string, number[]> = {};
@@ -672,7 +672,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
         nextSettings.rounds,
         nextSettings.countryFilter,
         nextSettings.onlyMovable !== false,
-        nextSettings.locationPack ?? "roads"
+        nextSettings.locationPack ?? "all"
       );
       const resetScores: Record<string, number> = {};
       const resetRoundScores: Record<string, number[]> = {};
@@ -733,7 +733,7 @@ export const atlasDropServerModule: ServerGameModule<AtlasDropState, AtlasDropSe
       region: state.settings.region,
       countryFilter: state.settings.countryFilter ?? null,
       moveMode: state.settings.moveMode,
-      locationPack: state.settings.locationPack ?? "roads",
+      locationPack: state.settings.locationPack ?? "all",
       onlyMovable: state.settings.onlyMovable !== false,
       difficulty: state.settings.difficulty,
       phase: state.phase,

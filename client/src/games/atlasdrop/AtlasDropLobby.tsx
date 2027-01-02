@@ -94,7 +94,7 @@ export function AtlasDropLobby({
   const mode = String(room.settings.mode || "points");
   const region = String(room.settings.region || "world");
   const moveMode = String(room.settings.moveMode || "moving");
-  const locationPack = String(room.settings.locationPack || "roads");
+  const locationPack = String(room.settings.locationPack || "all");
   const difficulty = String(room.settings.difficulty || "mixed");
   const rounds = Number(room.settings.rounds ?? 5);
   const timePerRound = Number(room.settings.timePerRound ?? 42);
@@ -442,24 +442,24 @@ export function AtlasDropLobby({
               </button>
             </div>
 
-            {/* Location Pack: Roads Only (Default) vs Famous Places */}
+            {/* Location Pack: Outdoor Streets (Default) vs Famous Places vs Highways */}
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs">
               <span className="text-white/80 font-semibold">
                 Location Pack:{" "}
                 <strong className="text-[#4ade80]">
                   {locationPack === "famous_places"
                     ? "Famous Places"
-                    : locationPack === "all"
-                      ? "All Locations"
-                      : "Roads Only (Default)"}
+                    : locationPack === "roads"
+                      ? "Highways & Scenic Roads"
+                      : "Outdoor Streets & Cities (Default)"}
                 </strong>
               </span>
               <div className="flex items-center gap-1">
                 {(
                   [
-                    { id: "roads", label: "Roads Only" },
+                    { id: "all", label: "All Streets" },
                     { id: "famous_places", label: "Famous Places" },
-                    { id: "all", label: "All" },
+                    { id: "roads", label: "Highways" },
                   ] as const
                 ).map((pack) => (
                   <button

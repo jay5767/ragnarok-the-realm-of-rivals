@@ -154,18 +154,18 @@ describe("Atlas Drop server module", () => {
     expect(staticAllowed.deck.length).toBe(10);
   });
 
-  it("defaults to Roads Only (category === 'road') and switches to Famous Places when modified", () => {
+  it("defaults to all movable outdoor streets/cities and switches to Famous Places or Highways when modified", () => {
     const players = makePlayers(2);
-    const roadsDefault = atlasDropServerModule.initGame(
+    const defaultGame = atlasDropServerModule.initGame(
       players,
       { ...atlasDropServerModule.defaultSettings, rounds: 10 },
       1000
     );
-    expect(roadsDefault.settings.locationPack).toBe("roads");
-    expect(roadsDefault.deck.every((l) => l.category === "road" && l.movable)).toBe(true);
+    expect(defaultGame.settings.locationPack).toBe("all");
+    expect(defaultGame.deck.every((l) => l.movable)).toBe(true);
 
     const famous = atlasDropServerModule.handleEvent(
-      roadsDefault,
+      defaultGame,
       "p1",
       "configure_round",
       { locationPack: "famous_places" },
@@ -174,5 +174,16 @@ describe("Atlas Drop server module", () => {
     expect(famous.changed).toBe(true);
     expect(famous.state.settings.locationPack).toBe("famous_places");
     expect(famous.state.deck.every((l) => (l.category ?? "famous") === "famous")).toBe(true);
+
+    const highways = atlasDropServerModule.handleEvent(
+      famous.state,
+      "p1",
+      "configure_round",
+      { locationPack: "roads" },
+      1600
+    );
+    expect(highways.changed).toBe(true);
+    expect(highways.state.settings.locationPack).toBe("roads");
+    expect(highways.state.deck.every((l) => l.category === "road" && l.movable)).toBe(true);
   });
 });
