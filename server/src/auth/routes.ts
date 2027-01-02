@@ -172,6 +172,10 @@ export function createAuthRouter(deps: {
   const router = express.Router();
   const { store, getConfig } = deps;
   const sendCode = deps.sendCodeFn ?? sendLoginCodeEmail;
+  const recordAuthLog = async (ev: Parameters<IDataStore["recordLoginEvent"]>[0]) => {
+    await store.recordLoginEvent(ev);
+    emitAdminUpdate("logins");
+  };
 
   router.get("/api/auth/me", async (req, res) => {
     const cfg = getConfig();
@@ -205,7 +209,7 @@ export function createAuthRouter(deps: {
     const ipLim = await store.checkAndIncrementRateLimit(`email:ip:${ip}`, 20, 3600_000);
     const emLim = await store.checkAndIncrementRateLimit(`email:addr:${emailHash}`, 5, 3600_000);
     if (!ipLim.allowed || !emLim.allowed) {
-      await store.recordLoginEvent({ method: "email", result: "blocked", emailHash, ipMasked, reason: "Rate limit" });
+      await recordAuthLog({ method: "email", result: "blocked", emailHash, ipMasked, reason: "Rate limit" });
       res.status(429).json({ ok: false, error: "Too many requests. Please wait before trying again." });
       return;
     }
@@ -216,7 +220,7 @@ export function createAuthRouter(deps: {
     await store.createLoginCode(email, codeHash, expiresAt);
 
     const sent = await sendCode({ apiKey: cfg.resendApiKey, from: cfg.resendFrom, to: email, code });
-    await store.recordLoginEvent({
+    await recordAuthLog({
       method: "email",
       result: sent.ok ? "requested" : "failed",
       emailHash,
@@ -525,7 +529,7 @@ export function createAuthRouter(deps: {
     }
     clearCookie(res, USER_COOKIE_NAME, cfg.isProd, "lax");
     clearCookie(res, ADMIN_COOKIE_NAME, cfg.isProd, "strict");
-    await store.recordLoginEvent({ method: "logout", result: "success", emailHash: "", ipMasked, reason: "" });
+    await recordAuthLog({ method: "logout", result: "success", emailHash: "", ipMasked, reason: "" });
     res.json({ ok: true });
   });
 

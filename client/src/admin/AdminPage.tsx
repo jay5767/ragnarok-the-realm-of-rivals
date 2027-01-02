@@ -83,6 +83,7 @@ export function AdminPage() {
 
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [liveConnected, setLiveConnected] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>("joins");
   const [stats, setStats] = useState<DashboardStats | null>(null);
 
@@ -181,6 +182,9 @@ export function AdminPage() {
     const lb = val<{ entries?: typeof lbEntries }>(10);
     const sv = val<{ servers?: typeof adminServers }>(11);
     const vc = val<{ channels?: typeof adminVoice }>(12);
+
+    const firstRejected = results.find((res) => res.status === "rejected") as PromiseRejectedResult | undefined;
+    setLoadError(firstRejected ? `Some admin data failed to load (${String(firstRejected.reason?.message ?? firstRejected.reason)}).` : null);
 
     if (d) setStats(d);
     if (j) setJoins(j.joins ?? []);
@@ -414,6 +418,13 @@ export function AdminPage() {
         <div className="flex gap-2">
           <button
             type="button"
+            onClick={() => void loadAll()}
+            className="btn fx-13 !min-h-[38px] !px-3.5 !py-1.5 !rounded-xl !text-xs !normal-case !tracking-normal font-bold !border-[var(--border)] bg-[var(--surface)]"
+          >
+            <span className="btn-label">Refresh</span>
+          </button>
+          <button
+            type="button"
             onClick={() => void handleAdminLogout()}
             className="btn fx-50 !min-h-[38px] !px-3.5 !py-1.5 !rounded-xl !text-xs !normal-case !tracking-normal font-bold [--bink:#ef4444] [--bsurf:#ffffff]"
           >
@@ -421,6 +432,18 @@ export function AdminPage() {
           </button>
         </div>
       </div>
+
+      {stats?.storageMode === "memory" && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+          <strong>In-Memory Storage Active:</strong> Logs and user records are stored in server RAM and reset on restart/deploy. Add <code>DATABASE_URL</code> (PostgreSQL) in Render Environment Variables for permanent storage across restarts.
+        </div>
+      )}
+
+      {loadError && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-600 dark:text-rose-300">
+          {loadError}
+        </div>
+      )}
 
       {/* Dashboard Summary Cards */}
       {stats && (
@@ -1234,22 +1257,30 @@ export function AdminPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((l) => {
-                    const t = formatAdminTime(l.createdAt);
-                    return (
-                      <tr key={l.id} className="border-b border-[var(--border)]/50">
-                        <td className="py-2 pr-3 whitespace-nowrap">
-                          <span>{t.dateStr}</span>
-                          {t.relStr && <span className="ml-1.5 text-[10px] text-[var(--muted)]">({t.relStr})</span>}
-                        </td>
-                        <td className="py-2 pr-3">{l.method}</td>
-                        <td className="py-2 pr-3">{l.result}</td>
-                        <td className="py-2 pr-3 font-mono">{l.emailHash ? l.emailHash.slice(0, 12) + "…" : "—"}</td>
-                        <td className="py-2 pr-3 font-mono">{l.ipMasked}</td>
-                        <td className="py-2">{l.reason || "—"}</td>
-                      </tr>
-                    );
-                  })}
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-[var(--muted)]">
+                        No login logs recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((l) => {
+                      const t = formatAdminTime(l.createdAt);
+                      return (
+                        <tr key={l.id} className="border-b border-[var(--border)]/50">
+                          <td className="py-2 pr-3 whitespace-nowrap">
+                            <span>{t.dateStr}</span>
+                            {t.relStr && <span className="ml-1.5 text-[10px] text-[var(--muted)]">({t.relStr})</span>}
+                          </td>
+                          <td className="py-2 pr-3">{l.method}</td>
+                          <td className="py-2 pr-3">{l.result}</td>
+                          <td className="py-2 pr-3 font-mono">{l.emailHash ? l.emailHash.slice(0, 12) + "…" : "—"}</td>
+                          <td className="py-2 pr-3 font-mono">{l.ipMasked}</td>
+                          <td className="py-2">{l.reason || "—"}</td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

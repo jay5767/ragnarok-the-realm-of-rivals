@@ -50,7 +50,7 @@ export function createAdminRouter(deps: {
       return;
     }
     if (req.path !== "/stream") {
-      const lim = await store.checkAndIncrementRateLimit(`admin:api:${admin.sid}`, 240, 60_000);
+      const lim = await store.checkAndIncrementRateLimit(`admin:api:${admin.sid}`, 2000, 60_000);
       if (!lim.allowed) {
         res.status(429).json({ error: "Too many admin requests" });
         return;
